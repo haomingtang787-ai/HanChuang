@@ -1,6 +1,4 @@
 import { createCanvas } from '@napi-rs/canvas'
-import fs from 'node:fs'
-import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { makeDocx, makePdf, makePptx, SAMPLE_MD, SAMPLE_TXT } from './helpers/builders'
 import { createHarness, writeTemp } from './helpers/app'
@@ -139,25 +137,6 @@ describe('parsing', () => {
     context.fillStyle = '#4263EB'
     context.fillRect(0, 0, 12, 8)
     const png = canvas.toBuffer('image/png')
-    const jpeg = canvas.toBuffer('image/jpeg')
-    const fixtureDir = path.resolve('tests/fixtures')
-    fs.mkdirSync(fixtureDir, { recursive: true })
-    fs.writeFileSync(path.join(fixtureDir, 'sample.txt'), SAMPLE_TXT)
-    fs.writeFileSync(path.join(fixtureDir, 'sample.md'), SAMPLE_MD)
-    fs.writeFileSync(path.join(fixtureDir, 'sample.docx'), makeDocx())
-    fs.writeFileSync(path.join(fixtureDir, 'sample.pptx'), makePptx())
-    fs.writeFileSync(path.join(fixtureDir, 'sample.pdf'), makePdf(['BT /F1 24 Tf 72 720 Td (Hello PDF) Tj ET']))
-    fs.writeFileSync(path.join(fixtureDir, 'sample.png'), png)
-    fs.writeFileSync(path.join(fixtureDir, 'sample.jpg'), jpeg)
-    fs.writeFileSync(path.join(fixtureDir, 'expected-locations.json'), JSON.stringify({
-      'sample.txt': ['txt-p-0001', 'txt-p-0002', 'txt-p-0003'],
-      'sample.docx': ['docx-p-0001', 'docx-p-0002', 'docx-p-0003'],
-      'sample.pptx': [
-        { anchor: 'pptx-s001-sh001', slideNumber: 1, bbox: [0, 0, 0.5, 0.2], text: '一次函数' },
-        { anchor: 'pptx-s002-sh001', slideNumber: 2, bbox: [0.25, 0.4, 0.5, 0.2], text: '练习' },
-      ],
-      'sample.pdf': { text: 'Hello PDF', pageNumber: 1 },
-    }, null, 2))
     const app = await createHarness()
     const imported = await app.importFile(writeTemp('board.png', png))
     expect(imported.ok).toBe(true)

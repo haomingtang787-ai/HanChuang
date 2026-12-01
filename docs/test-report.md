@@ -77,7 +77,7 @@ SQLite 实验警告出现在测试输出里。它是 Node 22 的模块状态提�
 
 ## 样例来源位置
 
-夹具在 `tests/fixtures/`，由解析测试写入并保存在仓库中。`expected-locations.json` 记录：
+夹具在 `tests/fixtures/`，作为静态样本保存在仓库中（测试只读不写，跑测试不会再弄脏工作区）。`expected-locations.json` 记录：
 
 - `sample.txt`：`txt-p-0001`、`txt-p-0002`、`txt-p-0003`，没有页
 - `sample.docx`：`docx-p-0001` 到 `docx-p-0003`。第三段文本是 `x+1`，种类为公式，复核状态为需复核

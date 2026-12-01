@@ -1,5 +1,6 @@
-/* DeepSeek 官方牌价（元/百万 tokens，2026-11 核实）。
+/* DeepSeek 官方牌价（元/百万 tokens，2026-12 核实）。
  * 来源：https://api-docs.deepseek.com/zh-cn/quick_start/pricing/
+ * 模型：deepseek-flash（旧称 Flash）、deepseek-v4-pro（旧称 Pro）。
  * Flash：闲时 0.02 / 1 / 4，高峰 0.04 / 2 / 8（缓存命中 / 未命中 / 输出）
  * Pro：  闲时 0.15 / 4.5 / 13.5，高峰 0.3 / 9 / 27
  * 北京时间周一至周五 9:00-12:00、14:00-18:00 为高峰，其余时段为闲时；

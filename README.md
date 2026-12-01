@@ -3,7 +3,7 @@
 把课件丢进去，老师一段一段讲给你听——会提问、会总结、会出题，还记得你的学习习惯。
 全程本地跑（Electron 桌面端），课件不出本机；只有讲解、追问、出题这类需要模型的动作才调 DeepSeek API。
 
-当前版本 **1.6.8**。
+当前版本 **1.6.9**。
 
 ## 它和「聊天框 + 提示词」的区别
 
@@ -29,14 +29,14 @@
 
 | 依赖 | 版本 |
 | --- | --- |
-| Electron | 45.3.2 |
+| Electron | 45.5.0 |
 | TypeScript | 7.0.2 |
 | React / React DOM | 19.3.1 |
-| Vite / electron-vite | 8.3.8 / 6.0.0 |
-| PDF | pdfjs-dist 6.5.438 + @napi-rs/canvas 1.1.1 |
+| Vite / electron-vite | 8.4.0 / 6.0.0 |
+| PDF | pdfjs-dist 6.5.438 + @napi-rs/canvas 1.2.1 |
 | Office 包 | fflate 0.8.3、fast-xml-parser 5.12.1 |
 | 图解 | mermaid 12.x（按需分包，首屏不加载） |
-| 测试 | vitest 5.1.0 |
+| 测试 | vitest 5.1.2 |
 
 精确版本在 `package.json`，安装锁在 `package-lock.json`。
 
@@ -45,7 +45,7 @@
 ```
 src/main/         Electron 主进程（窗口、IPC、文档服务、原生打开 WPS）
 src/preload/      暴露给渲染层的 API
-src/renderer/     hanchuang/ 新界面；study/ 旧版界面代码
+src/renderer/     hanchuang/ 新界面
 src/documents/    导入、解析、分页、检索（SQLite FTS，中文按字 + 双字）
 src/study/        备课与课堂逻辑、提示词
 workers/          文档解析 worker（读图、切页不卡界面）
