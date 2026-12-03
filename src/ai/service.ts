@@ -40,7 +40,8 @@ export class AiService {
       const typed = body.apiKey === undefined ? '' : this.optional(body.apiKey, '密钥', 400)
       const apiKey = typed || existing?.apiKey || ''
       if (!apiKey) throw new ArgumentError('还没有填密钥')
-      this.options.settings.save({ ...this.options.settings.load(), ai: { baseUrl, model, visionModel, apiKey } })
+      const thinking = body.thinking === undefined ? existing?.thinking ?? false : body.thinking === true
+      this.options.settings.save({ ...this.options.settings.load(), ai: { baseUrl, model, visionModel, apiKey, thinking } })
       return this.view()
     })
   }
@@ -54,6 +55,7 @@ export class AiService {
         baseUrl: raw?.baseUrl || DEFAULT_AI.baseUrl,
         model: raw?.model || DEFAULT_AI.model,
         apiKey: raw?.apiKey ?? '',
+        thinking: raw?.thinking === true,
       }
       const source: Record<string, unknown> = isPlainObject(body) ? body : {}
       const baseUrl = typeof source.baseUrl === 'string' && source.baseUrl.trim() !== '' ? source.baseUrl.trim() : saved.baseUrl
@@ -169,6 +171,7 @@ export class AiService {
       model: ai?.model ?? '',
       visionModel: ai?.visionModel ?? '',
       hasKey: Boolean(ai?.apiKey),
+      thinking: ai?.thinking === true,
     }
   }
 

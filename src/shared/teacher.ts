@@ -103,6 +103,23 @@ export type LearnerProfileInput = {
   notes: string
 }
 
+/** 旧版人格存的是英文代号；提示词里必须换成中文语气描述。 */
+const TONE_LABELS: Record<string, string> = {
+  'warm-rigorous': '温和而严格',
+  warm: '温和',
+  rigorous: '严格',
+  calm: '平静耐心',
+  humorous: '轻松幽默',
+}
+
+export const DEFAULT_TONE = '温和而严格'
+
+export function describeTone(tone: string): string {
+  const value = tone.trim()
+  if (!value) return DEFAULT_TONE
+  return TONE_LABELS[value] ?? value
+}
+
 /** 注入课程提示词的最小上下文；不把整张记忆表倒进模型。 */
 export type TeacherPromptContext = {
   name: string

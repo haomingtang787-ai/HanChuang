@@ -41,19 +41,19 @@ export function routeStudySkill(text: string, requested: StudySkill = 'auto'): E
 }
 
 /**
- * 用户直接说「找原文 / 总结这一讲 / 列大纲 / 考考我 / 我讲给你听」时，
- * 先走一次性工具，而不是把它当成普通聊天。返回 null 时继续正常讲解。
+ * 只在学生明确下令时走一次性工具：命令要出现在句首，避免「为什么出题要先讲思路」这类
+ * 正常提问被关键词劫持。返回 null 时继续正常讲解。
  */
 export function routeStudyToolIntent(text: string): StudyToolKind | null {
   const normalized = text.trim()
   if (!normalized) return null
-  if (/我讲给你听|我来讲|复述给你听|换我讲|讲给你听/i.test(normalized)) {
-    if (teachbackAnswerFrom(normalized).length >= 20) return 'teachback'
+  if (/^(我讲给你听|我来讲|复述给你听|换我讲|讲给你听)/.test(normalized)) {
+    return teachbackAnswerFrom(normalized).length >= 20 ? 'teachback' : null
   }
-  if (/考考我|出题|题测|出[一两三1-3]?道题|测一测|小测|quiz/i.test(normalized)) return 'quiz'
-  if (/复习大纲|课程大纲|列.{0,4}大纲|大纲/i.test(normalized)) return 'outline'
-  if (/总结(这一讲|这讲|这门课|整门课|一下)|帮我总结|概括一下|^总结[一下]?[。！？!?]?$/i.test(normalized)) return 'summary'
-  if (/找原文|读原文|搜一下|查一下|在哪一页|哪里讲过|在哪儿讲过|在哪讲过/i.test(normalized)) {
+  if (/^(考考我|题测|测一测|小测一下|来[个一]?小测|出(一|两|三|几|1|2|3)?[道个]?题|出题|quiz)/i.test(normalized)) return 'quiz'
+  if (/^(列.{0,6}大纲|(复习|课程|课件)大纲|大纲$)/.test(normalized)) return 'outline'
+  if (/^(帮我|给我)?(总结|概括)/.test(normalized)) return 'summary'
+  if (/^(找原文|读原文)[：:\s]/.test(normalized)) {
     if (searchQueryFrom(normalized)) return 'search'
   }
   return null
@@ -93,7 +93,7 @@ export function studySkillBrief(skill: Exclude<StudySkill, 'auto'>): string {
       return '这次用「复述」技能：让学生用自己的话讲，不要替学生讲完。只按原文指出具体缺口，不虚假夸奖；学生讲对的部分要明确说对在哪里。'
     case 'explain':
     default:
-      return '这次用「讲解」技能：先接住学生的问题，再给例子 → 规则 → 反例 → 一句话总结；原文能对上就先贴，学生要拓展时可以用课件外的通用知识补充，但要标明是补充，不要伪装成课件原文。'
+      return '这次用「讲解」技能：像老师当面说话，按学生这一问真正缺的东西讲——缺前置就补前置，缺因果就讲机制，太抽象就给一个能算完的小例子，容易混就直接点破；不必每次都把几样凑齐。不要固定按“原文→定义→例子→反例→总结”的顺序，也不要写“例子：/规则：/反例：/一句话：”这类栏目名。原文能对上就先贴原文；学生要拓展时可以用课件外的通用知识补充，但要标明是补充，不要伪装成课件原文。'
   }
 }
 

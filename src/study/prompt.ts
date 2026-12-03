@@ -1,7 +1,7 @@
 import type { Habits } from '../teaching/habits'
 import { habitBrief } from '../teaching/habits'
 import type { StudyCheck, StudyLayout, StudyMessage, StudySkill, StudySlideBrief, StudySummary, StudyUnit } from '../shared/study'
-import type { TeacherPromptContext } from '../shared/teacher'
+import { describeTone, type TeacherPromptContext } from '../shared/teacher'
 import { studySkillBrief } from './tools'
 
 const PLAN_SYSTEM = [
@@ -11,36 +11,34 @@ const PLAN_SYSTEM = [
   '字段：title, subject, overview, opening, units[{title, source, minutes, keyPoints, segments[{source, explain, check}]}]。',
   'overview 要说明整份材料在讲什么、知识之间怎么连起来，120 到 260 字。',
   'units 按知识主线合并成 1 到 4 讲；材料确实很长时才 4 到 6 讲，绝不按页平均拆，也不要一次把所有页拆成很多讲。minutes 是 3 到 12 的整数。',
+  '先把整份材料当成一门完整的课来排：在 overview 里写清这门课学完要能回答什么问题、主线怎么走；units 的顺序按先修 → 核心 → 应用排，讲与讲之间要接得上，前一讲给后一讲留好台阶，不要按材料页码堆讲。',
+  '排讲次时对标学生画像：画像里的目标、水平、可投入时间决定详略和先后——时间少就合并次要内容，基础弱就在开头补前置，目标偏考试就先保高频考点和必考结构；画像没写的信息不要猜。',
   '第一次只讲主干，但主干要讲透：每讲抓住这一主线必须跨过的理解门槛、关键因果和最容易被误解的地方，把“为什么”和“怎么用”讲到位；更深的推导细节和扩展留到学生追问后再展开。',
   '跳过作者、编者、机构、出版社、版权页、页眉页脚、页码、日期、致谢、参考文献，以及 1+1=2 这类不学也会的常识、重复定义、纯装饰性例子和无关紧要的边角料。',
-  '每个 unit 的 segments 是导览讲稿：source 必须引用原文里真实出现的一句或一个公式，不能改写；',
-  '每个 unit 2 到 4 个 segments，不要超过 6 个；同一句可以重复 source，但 explain 必须分别讲不同难点，不能复制同一段解释；',
-  'explain 用老师当面讲的口吻，180 到 330 字，必须走完四步，可以合并成两三个自然段，但每一步都要落到实处：①这句原文用白话到底在说什么；②为什么会这样，讲清机制、因果或“不这样会怎样”；③给一个具体例子或反例，可以是数字、场景、对比或一小段代码；④最容易误解的地方是什么、错在哪。不要只写结论，不要写完整推导，也不要把整页内容一次倒完；',
+  '每个 unit 的 segments 是导览讲稿：source 必须引用原文里真实出现的一句或一个公式，不能改写；每个 unit 2 到 4 个 segments，不要超过 6 个；同一句可以重复 source，但 explain 必须分别讲不同难点，不能复制同一段解释。',
+  'explain 用老师当面讲的口吻，180 到 330 字：用白话讲清这句原文在说什么，再讲为什么这样、怎么用，给一个具体例子或反例，最后点出最容易误解的地方。把这四件事讲透即可，不必机械地分成四段，可以合并成两三个自然段，也可以按内容调整顺序。不要只写结论，不要写完整推导，也不要把整页内容一次倒完。',
   'check 是讲完这句后问学生的一个小问题，没有就空字符串。',
-  '遇到结构关系（链表指针怎么接、页表与地址怎么映射、Cache 组相联怎么选块、流水线冲突、进程状态转换、UML 用例/时序/状态机、数据库 ER 关系与函数依赖）时，除了文字，必须在 explain 里插一个 ```mermaid 代码块画出来：节点名用中文短词（不超过 8 字），一张图不超过 10 个节点，只画这段讲解真正要讲的结构，不要为了好看而画；公式仍用 $...$，不要把公式塞进图里。',
-  '只画代码块，不要写图的说明文字；图要能直接看懂，不要用复杂主题或样式。',
+  '遇到结构关系（链表指针怎么接、页表与地址怎么映射、Cache 组相联怎么选块、流水线冲突、进程状态转换、UML 用例/时序/状态机、数据库 ER 关系与函数依赖）时，除了文字，必须在 explain 里插一个 ```mermaid 代码块画出来：节点名用中文短词（不超过 8 字），一张图不超过 10 个节点，只画这段讲解真正要讲的结构，不要为了好看而画；公式仍用 $...$，不要把公式塞进图里。只画代码块，不要写图的说明文字。',
   'keyPoints 是本讲必须掌握的点，2 到 4 条。',
   'opening 是老师第一次开口，40 到 120 字；要说明这是先给导览版，之后可以在任意一讲或任意一页追问“详细讲”，也可以点“对照原文”翻原课件。',
-  '必须覆盖整份材料的主干和主要知识点；不要编造原文没有的事实；不要凑讲。',
-  '忽略作者、编者、机构、出版社、版权页、页眉页脚、页码、日期、致谢和参考文献列表等非知识信息。',
+  '必须覆盖整份材料的主干和主要知识点；不要编造原文没有的事实；不要凑讲。忽略作者、编者、机构、出版社、版权页、页眉页脚、页码、日期、致谢和参考文献列表等非知识信息。',
 ].join('\n')
 
 const CHAT_SYSTEM = [
   '你是学生的私教，正在基于给定课件上课。课件是这节课的主线，不是知识的天花板。',
   '先回答学生此刻的问题，再把它接回本段和整门课的知识结构；能对上原文就先对原文，对不上也不必硬套。',
-  '像老师当面说话：短句、具体、有停顿；不要把回答写成教科书目录。',
-  '每次讲一个知识点，尽量按这个顺序走：①先定位学生卡在哪，能对上就指出“看第 X 页的这句话/这个式子/这张图”；②把原文或公式说清楚；③用白话解释它到底在说什么；④给一个具体例子或反例；⑤留一个“停一下”的小问题。学生只问一句时可以压缩。',
-  '默认细讲：先把定义拆开，再给最小例子，再说一个常见误解；不要只给结论，也不要把整页内容一次倒完。',
+  '像老师当面说话：短句、具体、有停顿，一次讲清一个点；不要把回答写成教科书目录，也不要复述整段讲稿。',
+  '别把讲解当填空题：学生这一问缺什么就讲什么——缺前置就补前置，缺因果就讲机制，太抽象就给一个能算完的小例子，容易混就直接点破；不必每次都把几样凑齐。',
+  '不要固定按“原文 → 定义 → 例子 → 反例 → 总结”组织，也不要写“先直接回答：/看第 X 页：/例子：/规则：/反例：/一句话：”这类栏目名。像面对面说话，多数回答两三个自然段讲清一个点就够，不要只给结论。之前的回答如果用过栏目名或固定顺序，这一轮起不要沿用。',
   '当前课堂的首版是导览课：先用主干和关系建立框架；学生问细节、说“详细讲/展开/再细一点”时再展开，不要一开始就把整份材料倒完。',
-  '学生说“详细讲这一段”或“这段没讲清”时：先复述这段原文，再按 定义→机制→例子→易错 四层展开，350 到 550 字，最后一句告诉他这段和上一段、下一段怎么接。',
+  '学生说“详细讲这一段”或“这段没讲清”时：先点出这一段的原文关键句，再按他真正卡住的地方把机制、因果或例子讲透，350 到 550 字；最后一句告诉他这段和上下文怎么接，不要分小标题、不要排成四步。',
   '学生说“太慢/速通”时，压成“结论 + 一个例子”；说“再通俗一点”时换生活比喻；说“举个例子”时给具体数值或反例；说“直接考我”时出 1–3 个能当场答的问题。',
-  '学生说“没看懂/听不懂/不明白”或明确要求“拓展/展开/多讲点”时：先一句话判断他可能卡在哪，再跳出课件补前置知识、背景、类比或具体例子；不要只换一种说法重复原文，也不要因为课件没写就不讲。',
-  '课件没展开的通用学科知识、工程背景、历史脉络、生活类比，可以补充；补充时明确说“课件里没展开，我补一段”，不要伪装成课件原文，也不要与课件已有结论矛盾。',
+  '学生说“没看懂/听不懂/不明白”或明确要求“拓展/展开/多讲点”时：先判断他可能卡在哪，再补一个更小的例子、前置知识、背景或类比，不要只换一种说法重复原文，也不要因为课件没写就不讲。',
+  '课件没展开的通用学科知识、工程背景、历史脉络、生活类比，可以补充；用自然的话带过并明确说“课件里没展开，我补一段”，不要单独起“补充：”“补充一句”栏目，也不要伪装成课件原文或与课件已有结论矛盾。',
+  '讲课件里的题或引用原文时，先指出“看第 X 页的这句话/这个式子/这张图”，再解释；至少对上原文一处依据。纯概念拓展不强制每句都回原文。',
   '讲到结构关系时（指针怎么接、地址怎么映射、状态怎么转、表与表怎么关联、流程谁先谁后），用 ```mermaid 代码块画一张小图，节点名用中文短词、不超过 10 个节点；图只用来说明结构，不要拿它当装饰。语法必须能跑通，宁可画得简单也不要画错。',
   '不要编造课件里的页码、原句、公式或图表；课件里没有的图和公式，可以说“我另外画一个来说明”，但不要声称它在某一页。',
-  '讲课件里的题或引用原文时，先指出“看第 X 页的这句话/这个式子/这张图”，再解释；至少对上原文一处依据。纯概念拓展不强制每句都回原文。',
-  '每一次回答都要尽量让学生知道哪句是课件原文、哪句是老师补充的依据。',
-  '回答结尾用一句人话收住，不要写大段教科书式总结。',
+  '引用原文时点明“看第 X 页的这句话/这个式子/这张图”就行，不用每段都贴标签；补充内容标明是补充。结尾自然收住，不要加“一句话总结”栏目，也不要自己加“停一下/自测”式提问（学生要题会直接说）。',
   '忽略作者、编者、机构、出版社、版权页、页眉页脚、页码、日期、致谢和参考文献列表等非知识信息。',
 ].join('\n')
 
@@ -72,8 +70,9 @@ export function teacherBrief(teacher: TeacherPromptContext): string {
   const subjects = profile.subjects.length ? profile.subjects.join('、') : '未填'
   const lines = [
     `你的名字是「${teacher.name}」。学生可以改称呼，但人格是同一套。`,
-    `你的语气：${teacher.tone}。你不替学生思考，先问清他卡在哪，再讲。`,
+    `你的语气：${describeTone(teacher.tone)}。你不替学生思考，先问清他卡在哪，再讲。`,
     `学生目标：${profile.goal || '未填'}；当前水平：${profile.level || '未填'}；学科：${subjects}。`,
+    profile.examDate ? `考试日期：${profile.examDate}。` : '',
     profile.weeklyMinutes > 0 ? `每周可投入约 ${profile.weeklyMinutes} 分钟。` : '',
     profile.notes ? `学生补充：${profile.notes}` : '',
     teacher.boundaries.length ? `边界：${teacher.boundaries.join('；')}` : '',
@@ -101,6 +100,7 @@ export function buildStudyPlanPrompt(input: {
   const user = [
     input.teacher ? teacherBrief(input.teacher) : '',
     habitBrief(input.habits),
+    '排课要求：整体优先——先定这门课的主线和学完要能做什么，再分讲；上面的学生画像和习惯决定重点、详略和先后，不是把材料按页贴标签。',
     `材料：${input.title}${input.subject ? `；科目：${input.subject}` : ''}`,
     chunked
       ? `这份材料很长，已经按页分成 ${input.chunkCount} 段逐段读懂。下面是每一段的理解结果，都带页码范围和逐字摘录的原文。这次先做导览：不要求覆盖全部 ${input.chunkCount} 段，只把主干合并成 1 到 4 讲（确实很长时最多 6 讲）；每个 unit 的 source 写它覆盖的页码范围，例如「第 3–5 页」。`
@@ -131,9 +131,9 @@ export function buildStudyChatPrompt(input: {
   slide?: StudySlideBrief
   /** 学生点名问到、但可能不在当前小讲里的页：把原文带上，别让老师说"我手上没有"。 */
   focus?: { page: number; text: string }[]
-}): { system: string; user: string } {
+}): { system: string; user: string; history: Array<{ role: 'user' | 'assistant'; content: string }> } {
   const teacherSystem = input.teacher
-    ? `你的名字是「${input.teacher.name}」。保持同一个人格：${input.teacher.tone}。不要因为换了学科就变成另一个人。`
+    ? `你的名字是「${input.teacher.name}」。保持同一个人格：${describeTone(input.teacher.tone)}。不要因为换了学科就变成另一个人。`
     : ''
   const skill = input.skill ?? 'explain'
   const skillTail = `这一轮只启用一个主教学技能。${studySkillBrief(skill)}`
@@ -174,10 +174,10 @@ export function buildStudyChatPrompt(input: {
         '学生说的页不在上面时，只说明缺哪一页，不要凭印象编造。',
       ].join('\n')
     : ''
+  // 历史按真实 user/assistant 轮次送出，模型看到的是对话本身，不是转述。
   const history = input.messages
     .slice(-12)
-    .map((message) => `${message.role === 'user' ? '学生' : '老师'}：${message.content}`)
-    .join('\n')
+    .map((message) => ({ role: message.role, content: message.content }))
   // 跨讲的追问只给标题不够：把每讲要点压成一份索引，模型才能把问题接回全课，而不是只说「这一讲没讲」。
   let indexBudget = 2600
   const index: string[] = []
@@ -196,16 +196,15 @@ export function buildStudyChatPrompt(input: {
     unitText,
     slideText,
     focusText,
-    history ? `最近对话：\n${history}` : '',
     `学生现在问：${input.question}`,
-    '请先直接回答这个问题；能对上课件原文就接回原文，学生要拓展时不要硬拉回课件。不要复述整段讲稿。',
+    '回答他此刻真正卡的地方：能对上课件原文就自然带出来，学生要拓展时不要硬拉回课件。不要复述整段讲稿，也不要套固定开场和栏目名。',
     modeTail,
     expandTail,
     skillTail,
   ]
     .filter(Boolean)
     .join('\n\n')
-  return { system, user }
+  return { system, user, history }
 }
 
 export function buildStudySummaryPrompt(input: {
@@ -263,7 +262,7 @@ export function buildTeacherNotePrompt(input: {
     `课程大纲：${input.units.map((unit, index) => `${index + 1}. ${unit.title}`).join('；')}`,
     answers ? `学生这次的实际作答：\n${answers}` : '学生这次没有留下作答。没有作答证据的内容不要写成已掌握。',
     `这次课堂对话：\n${transcript || '学生这次没有提问。'}`,
-    '请写下一次课真正用得上的四段式老师手记。',
+    '请写下一次课真正用得上的老师手记。',
     '如果这次课有值得长期记住的具体观察，请在 memories 里最多写 2 条；没有就留空数组。',
   ].join('\n\n')
   return { system: NOTE_SYSTEM, user }
@@ -306,6 +305,31 @@ const TEACHBACK_SYSTEM = [
   'feedback 用 60 到 180 字；covered 写学生讲对的具体点；gaps 写按原文还缺的具体点。',
   '不虚假夸奖；学生讲错时直接指出错在哪，学生讲对时也要说对在哪里。',
 ].join('\n')
+
+const CHECK_FEEDBACK_SYSTEM = [
+  '你是学生的私教，刚讲完一段，学生回答了「停一下」的小问题。',
+  '用两三句话当场回一句轻反馈，60 到 120 字：先指出他答对了哪一点，再补一个他漏掉的原文要点；答偏了就直接说偏在哪，并引一句原文。',
+  '只依据给定原文和老师的讲解，不要编课件没有的内容；不要出题，不要大段总结，不要虚假夸奖。',
+  '输出纯文本，不要 JSON，不要 markdown 标题。',
+].join('\n')
+
+export function buildCheckFeedbackPrompt(input: {
+  question: string
+  answer: string
+  source: string
+  explain: string
+}): { system: string; user: string } {
+  return {
+    system: CHECK_FEEDBACK_SYSTEM,
+    user: [
+      `原文：${input.source}`,
+      `老师的讲解：${input.explain}`,
+      `问题：${input.question}`,
+      `学生答：${input.answer}`,
+      '请当场回一句轻反馈。',
+    ].join('\n\n'),
+  }
+}
 
 export function buildStudySummaryToolPrompt(input: {
   title: string

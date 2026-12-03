@@ -15,6 +15,7 @@ type Props = {
   onTool: (tool: StudyToolKind) => void
   onFinish: () => void
   onModelChange: (model: string) => void
+  onThinkingChange: (next: boolean) => void
   onUsageClick: () => void
 }
 
@@ -109,6 +110,17 @@ export function Composer(props: Props) {
         ) : (
           <span className="hc-model-static">模型列表未拉到 · 去设置里检查地址和密钥</span>
         )}
+        <button
+          className={`hc-think${ai?.thinking ? ' active' : ''}`}
+          disabled={busy !== null || !ai?.configured}
+          aria-pressed={ai?.thinking === true}
+          title={ai?.thinking
+            ? '课堂深度思考已开启：追问更稳，但更慢、更贵。点一下关闭'
+            : '课堂默认快答；遇到难题点开，让老师多想一步。备课阶段始终深度思考，不受这里影响'}
+          onClick={() => props.onThinkingChange(!(ai?.thinking === true))}
+        >
+          Think
+        </button>
         <button className="hc-usage" onClick={props.onUsageClick}>
           本课 {formatTokens(usedTokens)} tokens · 缓存命中 {formatTokens(detail.usage.cachedTokens)} · {costText}
         </button>

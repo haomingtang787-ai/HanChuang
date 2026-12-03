@@ -72,6 +72,7 @@ export type StudyCheckRow = {
   segment_index: number
   question: string
   answer: string
+  feedback: string
   created_at: string
 }
 
@@ -407,13 +408,15 @@ export class StudyStore {
   }
 
   /** 同一讲同一句只保留最后一次作答，改答案不会堆出多份记录。 */
-  upsertCheck(row: StudyCheckRow): void {    this.db.transaction(() => {
+  upsertCheck(row: StudyCheckRow): void {
+    this.db.transaction(() => {
       this.db.run(
-        `INSERT INTO study_checks(id, session_id, unit_ordinal, segment_index, question, answer, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO study_checks(id, session_id, unit_ordinal, segment_index, question, answer, feedback, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(session_id, unit_ordinal, segment_index) DO UPDATE SET
            question = excluded.question,
            answer = excluded.answer,
+           feedback = excluded.feedback,
            created_at = excluded.created_at`,
         row.id,
         row.session_id,
@@ -421,6 +424,7 @@ export class StudyStore {
         row.segment_index,
         row.question,
         row.answer,
+        row.feedback,
         row.created_at,
       )
       this.db.run('UPDATE study_sessions SET updated_at = ? WHERE id = ?', row.created_at, row.session_id)

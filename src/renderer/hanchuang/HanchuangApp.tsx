@@ -500,6 +500,23 @@ export function HanchuangApp() {
     notify('good', `已切换到 ${model}`)
   }
 
+  async function changeThinking(next: boolean): Promise<void> {
+    if (!api || !aiRef.current) return
+    const result = await api.ai.saveConfig({
+      baseUrl: aiRef.current.baseUrl,
+      model: aiRef.current.model,
+      apiKey: '',
+      thinking: next,
+    })
+    if (!result.ok) {
+      notify('bad', result.error.message)
+      return
+    }
+    aiRef.current = result.data
+    setAi(result.data)
+    notify('good', next ? '已开启深度思考：更难的问题更稳，但更慢、更贵' : '已切回快答：日常讲解更快更省')
+  }
+
   async function openUsage(): Promise<void> {
     const current = detailRef.current
     if (!api || !current) return
@@ -553,8 +570,9 @@ export function HanchuangApp() {
     : '寒窗'
   const revealed = detail ? revealedMap[detail.sessionId] ?? [] : []
   const statusText = busy === 'create' ? '备课中'
-    : detail?.status === 'finished' ? '已下课'
-      : revealed.length > 0 ? '讲课中' : '待上课'
+    : busy === 'check' ? '老师在看你的回答'
+      : detail?.status === 'finished' ? '已下课'
+        : revealed.length > 0 ? '讲课中' : '待上课'
 
   return (
     <div className={`hc-app${sidebarOpen ? ' sidebar-open' : ''}`} data-theme={theme}>
@@ -728,6 +746,7 @@ export function HanchuangApp() {
               onTool={(tool) => void runTool(tool)}
               onFinish={() => void finish()}
               onModelChange={(model) => void changeModel(model)}
+              onThinkingChange={(next) => void changeThinking(next)}
               onUsageClick={() => void openUsage()}
             />
           </>

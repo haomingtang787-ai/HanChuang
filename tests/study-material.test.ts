@@ -169,18 +169,19 @@ describe('内嵌图进入课堂 + 停一下作答', () => {
     if (!created.ok) return
     const sessionId = created.data.sessionId
 
-    const invalid = service.check({ sessionId, unitOrdinal: 9, segmentIndex: 0, answer: '随便' })
+    const invalid = await service.check({ sessionId, unitOrdinal: 9, segmentIndex: 0, answer: '随便' })
     expect(invalid.ok).toBe(false)
 
-    const saved = service.check({ sessionId, unitOrdinal: 0, segmentIndex: 0, answer: '因为 a 大于 0，抛物线开口向上。' })
+    const saved = await service.check({ sessionId, unitOrdinal: 0, segmentIndex: 0, answer: '因为 a 大于 0，抛物线开口向上。' })
     expect(saved.ok).toBe(true)
     if (!saved.ok) return
     expect(saved.data.checks).toHaveLength(1)
     expect(saved.data.checks[0]!.question).toBe('为什么 a 大于 0 就开口向上？')
     expect(saved.data.checks[0]!.answer).toContain('开口向上')
+    expect(saved.data.checks[0]!.feedback).toContain('这句的关键是')
 
     // 同一句再答一次只更新，不堆记录。
-    const updated = service.check({ sessionId, unitOrdinal: 0, segmentIndex: 0, answer: 'a 是二次项系数，取正值时两端都向上。' })
+    const updated = await service.check({ sessionId, unitOrdinal: 0, segmentIndex: 0, answer: 'a 是二次项系数，取正值时两端都向上。' })
     expect(updated.ok && updated.data.checks).toHaveLength(1)
 
     const finished = await service.finish({ sessionId })

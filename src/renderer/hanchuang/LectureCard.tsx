@@ -33,7 +33,7 @@ export function LectureCard({ unit, segmentIndex, check, layout = 'lecture', bus
         <button
           className="hc-lecture-tool"
           disabled={busy}
-          title="让老师把这一段展开成 4 层，配一个小例子"
+          title="让老师把这一段展开成细讲，配一个小例子"
           onClick={() => onExplainDetail(unit, segmentIndex)}
         >
           这段详细讲
@@ -49,6 +49,7 @@ export function LectureCard({ unit, segmentIndex, check, layout = 'lecture', bus
             <div className="hc-check-done">
               <span className="hc-check-my">你的回答：{check.answer}</span>
               <span className="hc-check-tag">已记录，会进学习总结</span>
+              {check.feedback !== '' && <span className="hc-check-feedback">老师：{check.feedback}</span>}
             </div>
           ) : (
             <div className="hc-check-form">

@@ -181,6 +181,7 @@ describe('AI 私教学习会话', () => {
     }
     const planCall = JSON.parse(String((fetchImpl.mock.calls[0][1] as RequestInit).body))
     expect(planCall.messages[0].content).toContain('课程设计')
+    expect(planCall.thinking).toEqual({ type: 'enabled' })
     expect(planCall.messages[1].content).toContain('小明')
     expect(planCall.messages[1].content).toContain('光合作用发生在叶绿体')
     expect(planCall.messages[1].content).toContain('导览')
@@ -206,8 +207,9 @@ describe('AI 私教学习会话', () => {
     }
     const chatCall = JSON.parse(String((fetchImpl.mock.calls[1][1] as RequestInit).body))
     expect(chatCall.messages[0].content).toContain('私教')
-    expect(chatCall.messages[1].content).toContain('光合作用发生在叶绿体')
-    expect(chatCall.messages[1].content).toContain('为什么一定是叶绿体')
+    expect(chatCall.thinking).toEqual({ type: 'disabled' })
+    expect(chatCall.messages.at(-1).content).toContain('光合作用发生在叶绿体')
+    expect(chatCall.messages.at(-1).content).toContain('为什么一定是叶绿体')
   })
 
   it('最后生成结构化学习分析总结并持久化', async () => {
@@ -266,7 +268,7 @@ describe('AI 私教学习会话', () => {
     await service.send({ sessionId, content: '叶绿素和叶绿体有什么区别？', unitOrdinal: 0 })
     const chatCall = JSON.parse(String((fetchImpl.mock.calls[1][1] as RequestInit).body))
     expect(chatCall.messages[0].content).toContain('周老师')
-    expect(chatCall.messages[1].content).toContain('容易把叶绿体和叶绿素混为一谈')
+    expect(chatCall.messages.at(-1).content).toContain('容易把叶绿体和叶绿素混为一谈')
 
     const finished = await service.finish({ sessionId })
     expect(finished.ok).toBe(true)
@@ -321,7 +323,7 @@ describe('AI 私教学习会话', () => {
       expect(finished.data.summary?.mastered).toContain('叶绿体是场所')
       expect(finished.data.teacherNote).toBeNull()
     }
-    expect(db.get<{ max: number }>('SELECT MAX(version) AS max FROM schema_migrations')?.max).toBe(16)
+    expect(db.get<{ max: number }>('SELECT MAX(version) AS max FROM schema_migrations')?.max).toBe(18)
   })
 
   it('同一 requestId 重复创建不会再调用模型', async () => {

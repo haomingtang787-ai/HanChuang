@@ -33,7 +33,7 @@ beforeEach(() => {
   db.run(
     `INSERT INTO pages(id, document_version_id, ordinal, source_kind, source_number, image_relpath, width, height, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    PAGE_ID, VERSION_ID, 0, 'pdf', 2, 'artifacts/page.png', 100, 100, 'ready',
+    PAGE_ID, VERSION_ID, 2, 'pdf', 2, 'artifacts/page.png', 100, 100, 'ready',
   )
   db.run(
     `INSERT INTO blocks(id, document_version_id, page_id, ordinal, kind, text, locator_json, extraction_method, review_state)
@@ -120,8 +120,8 @@ function service() {
 
 describe('1.0.1 课堂错题账本', () => {
   it('迁移到 schema 15 并创建 study_misses', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(16)
-    expect(db.get<{ version: number }>('SELECT MAX(version) AS version FROM schema_migrations')?.version).toBe(16)
+    expect(CURRENT_SCHEMA_VERSION).toBe(18)
+    expect(db.get<{ version: number }>('SELECT MAX(version) AS version FROM schema_migrations')?.version).toBe(18)
     expect(db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='study_misses'")?.name).toBe('study_misses')
   })
 
@@ -129,7 +129,7 @@ describe('1.0.1 课堂错题账本', () => {
     db.exec('DROP TABLE study_misses')
     db.run('DELETE FROM schema_migrations WHERE version = 15')
     migrate(db)
-    expect(db.get<{ version: number }>('SELECT MAX(version) AS version FROM schema_migrations')?.version).toBe(16)
+    expect(db.get<{ version: number }>('SELECT MAX(version) AS version FROM schema_migrations')?.version).toBe(18)
     expect(db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='misses'")?.name).toBe('misses')
     expect(db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='study_misses'")?.name).toBe('study_misses')
   })

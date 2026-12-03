@@ -1,6 +1,15 @@
 import type { ResearchSource } from '../shared/research'
 
-export type AiConfig = { baseUrl: string; model: string; apiKey: string }
+export type AiConfig = { baseUrl: string; model: string; apiKey: string; thinking?: boolean }
+
+export type AiChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
+
+export type AiChatOptions = {
+  maxTokens?: number
+  thinking?: 'enabled' | 'disabled'
+  kind?: string
+  temperature?: number
+}
 
 /**
  * 一次模型调用的 token 用量。
@@ -248,26 +257,42 @@ export class AiClient {
       .slice(0, 10)
   }
 
+  /** 老师默认是否开深度思考；老配置没写这个字段时按关闭处理，保持原来的速度和花费。 */
+  private defaultThinking(): 'enabled' | 'disabled' {
+    return this.config.thinking === true ? 'enabled' : 'disabled'
+  }
+
   async complete(
     system: string,
     user: string,
     maxTokens = 4096,
-    thinking: 'enabled' | 'disabled' = 'enabled',
+    thinking?: 'enabled' | 'disabled',
     kind = 'chat',
   ): Promise<string> {
+    return this.chat(
+      [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+      { maxTokens, thinking, kind },
+    )
+  }
+
+  /** 真多轮对话：历史按 user/assistant 原样送，不再拍平成一段“最近对话”。 */
+  async chat(messages: AiChatMessage[], options: AiChatOptions = {}): Promise<string> {
+    const kind = options.kind ?? 'chat'
+    const thinking = options.thinking ?? this.defaultThinking()
     const response = await this.postChat({
       kind,
-      promptText: `${system}\n${user}`,
+      promptText: messages.map((message) => message.content).join('\n'),
       timeoutMs: this.timeoutMs,
       body: {
         model: this.config.model,
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: user },
-        ],
-        temperature: 0.4,
-        max_tokens: maxTokens,
-        ...(thinking === 'disabled' ? { thinking: { type: 'disabled' } } : {}),
+        messages,
+        temperature: options.temperature ?? 0.4,
+        max_tokens: options.maxTokens ?? 4096,
+        // 显式传开启/关闭：不能靠服务端默认值，否则 Think 按钮可能在部分模型上无效。
+        thinking: { type: thinking },
       },
     })
     const text = await response.text()

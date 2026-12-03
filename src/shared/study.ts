@@ -55,6 +55,8 @@ export type StudyCheck = {
   segmentIndex: number
   question: string
   answer: string
+  /** 老师当场的一句轻反馈；生成失败时为空串，作答照样保留。 */
+  feedback: string
   createdAt: string
 }
 
@@ -272,7 +274,7 @@ export type StudySessionDetail = StudySessionListItem & {
   summary: StudySummary | null
   /** 老师工具生成的总结、大纲、题测、查找和复述。 */
   artifacts: StudyArtifact[]
-  /** 下课自动生成的四段式老师手记；生成失败时为 null，不影响学习总结。 */
+  /** 下课自动生成的老师手记；生成失败时为 null，不影响学习总结。 */
   teacherNote: TeacherNote | null
   usage: StudyUsage
 }

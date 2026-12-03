@@ -4,6 +4,8 @@ export type AiConfigView = {
   model: string
   visionModel: string
   hasKey: boolean
+  /** 老师是否开深度思考；课堂里模型切换旁有开关。 */
+  thinking: boolean
 }
 
 /** 默认用 DeepSeek；用户可以在「模型」里换成任何 OpenAI 兼容端点。 */

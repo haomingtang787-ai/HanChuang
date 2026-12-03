@@ -172,7 +172,7 @@ export function ChatStream(props: Props) {
           </div>
         )}
 
-        {(busy === 'send' || busy === 'tool' || busy === 'grade' || busy === 'finish') && (
+        {(busy === 'send' || busy === 'tool' || busy === 'grade' || busy === 'check' || busy === 'finish') && (
           <div className="hc-bubble-teacher hc-typing">
             <div className="hc-teacher-label">{teacherName}</div>
             <span className="hc-dot" /><span className="hc-dot" /><span className="hc-dot" />

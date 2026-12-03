@@ -89,6 +89,22 @@ describe('讲解深度', () => {
     expect(prompt.user).toContain('结尾不要再出题')
   })
 
+  test('默认讲解不再要求固定四步或栏目名', () => {
+    const prompt = buildStudyChatPrompt({
+      overview: '总览',
+      outline: ['第一讲'],
+      units: [unit],
+      unit,
+      messages: [],
+      question: '什么是 Rank',
+      habits,
+    })
+    expect(prompt.user).not.toContain('例子 → 规则')
+    expect(prompt.user).not.toContain('一句话总结')
+    expect(prompt.system).not.toContain('先复述这段原文')
+    expect(prompt.system).toContain('栏目名')
+  })
+
   test('学生点名第 39 页时，把整页原文塞进提示词，不许说手上没有', () => {
     const prompt = buildStudyChatPrompt({
       overview: '总览',

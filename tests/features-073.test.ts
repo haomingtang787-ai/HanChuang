@@ -46,7 +46,7 @@ function seedDocument() {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     versionId, DOC_ID, 'a'.repeat(64), 'pdf', 10, 'originals/a.pdf', 'ready', 'test', '2026-11-17T10:00:00.000Z',
   )
-  seedPage(11, '光合作用发生在叶绿体。叶绿体里的叶绿素吸收光能。', [0.12, 0.2, 0.5, 0.12])
+  seedPage(12, '光合作用发生在叶绿体。叶绿体里的叶绿素吸收光能。', [0.12, 0.2, 0.5, 0.12])
 }
 
 let versionId: string
@@ -56,7 +56,7 @@ function seedPage(ordinal: number, text: string, bbox?: [number, number, number,
   db.run(
     `INSERT INTO pages(id, document_version_id, ordinal, source_kind, source_number, image_relpath, width, height, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    pageId, versionId, ordinal, 'pdf', ordinal + 1, 'artifacts/page.png', 1000, 1414, 'ready',
+    pageId, versionId, ordinal, 'pdf', ordinal, 'artifacts/page.png', 1000, 1414, 'ready',
   )
   db.run(
     `INSERT INTO blocks(id, document_version_id, page_id, ordinal, kind, text, locator_json, extraction_method, review_state)
@@ -146,7 +146,7 @@ afterEach(() => {
 
 describe('0.7.3 schema 与课程分组', () => {
   it('schema 升到 15，课程、课件归属、消息引用和错题账本都有表', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(16)
+    expect(CURRENT_SCHEMA_VERSION).toBe(18)
     const courseColumns = db.all<{ name: string }>('PRAGMA table_info(study_courses)').map((row) => row.name)
     expect(courseColumns).toContain('sort_order')
     const sessionColumns = db.all<{ name: string }>('PRAGMA table_info(study_sessions)').map((row) => row.name)
@@ -261,7 +261,7 @@ describe('0.7.3 对照讲义引用', () => {
   })
 
   it('扫描页 OCR 是乱码时，引用原句用讲稿校对文本，找不到逐字匹配就不画框', async () => {
-    seedPage(1, '17/E = 1(B) = 2B = B2 = ab, + azbz + ... + anbn / F = arc(0)1 cost & BE.d(B, B) = 0151', [0.1, 0.1, 0.5, 0.2])
+    seedPage(2, '17/E = 1(B) = 2B = B2 = ab, + azbz + ... + anbn / F = arc(0)1 cost & BE.d(B, B) = 0151', [0.1, 0.1, 0.5, 0.2])
     const app = service(fakeFetch('对照第 2 页，内积的式子是逐项相乘再相加。'))
     const created = await app.create({ requestId: randomUUID(), documentVersionId: versionId, title: '内积与正交' })
     expect(created.ok).toBe(true)
@@ -291,8 +291,8 @@ describe('0.7.3 对照讲义引用', () => {
     await app.send({ sessionId: created.data.sessionId, content: '为什么是叶绿体？', unitOrdinal: 0 })
     const calls = (fetchImpl as unknown as { mock: { calls: Array<[unknown, RequestInit]> } }).mock.calls
     const chatCall = JSON.parse(String(calls.at(-1)?.[1]?.body)) as { messages: Array<{ content: string }> }
-    expect(chatCall.messages[1]?.content).toContain('当前讲的讲义页')
-    expect(chatCall.messages[1]?.content).toContain('第 12 页')
+    expect(chatCall.messages.at(-1)?.content).toContain('当前讲的讲义页')
+    expect(chatCall.messages.at(-1)?.content).toContain('第 12 页')
 
     // 独立构建再锁一次契约，避免只依赖 mock 的调用顺序。
     const unit: StudyUnit = {

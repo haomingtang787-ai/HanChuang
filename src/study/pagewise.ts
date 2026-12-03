@@ -71,7 +71,7 @@ const PAGE_PLAN_SYSTEM = [
   '字段：units[{title, source, minutes, keyPoints, segments[{source, explain, check}]}], skipped[]。',
   '每一页至少一讲；只有一页里有两个以上互不相干的主题时才拆成两讲，一页最多两讲。',
   'source 写「第 N 页」，N 用这一讲的原文页码。',
-  'segments 1 到 3 段：每段只抓这一页里的一句关键原文（逐字复制，不改写、不合并句子），explain 180 到 330 字，必须走完四步：①这句原文用白话在说什么；②为什么会这样，讲清机制或因果；③给一个具体例子或反例；④最容易误解的地方是什么。check 是讲完问学生的一句小问题，没有就空字符串。',
+  'segments 1 到 3 段：每段只抓这一页里的一句关键原文（逐字复制，不改写、不合并句子），explain 180 到 330 字，用老师当面讲的口吻：先用白话讲清这句原文在说什么，再讲为什么会这样、怎么用，给一个具体例子或反例，最后点出最容易误解的地方。这几件事讲透即可，不必机械地分成四段，可以合并成两三个自然段，也可以按内容调整顺序。check 是讲完问学生的一句小问题，没有就空字符串。',
   'minutes 是 3 到 8 的整数；keyPoints 2 到 3 条，每条一句。',
   '不要跨页合并，不要把这一页的内容留到下一讲；封面、目录、版权、致谢、纯图片没有知识内容的页不要拆，把页码写进 skipped。',
   '不要编造原文没有的事实。',
@@ -173,7 +173,7 @@ export async function planPagewise(
             habits: input.habits,
             repairNote: attempt ? lastError : undefined,
           })
-          const raw = await client.complete(prompt.system, prompt.user, 12_000, 'disabled', 'plan-page')
+          const raw = await client.complete(prompt.system, prompt.user, 12_000, 'enabled', 'plan-page')
           const parsed = parsePagePlan(raw, { maxUnits: batch.pages.length * 2 })
           units = parsed.units
           skipped.push(...parsed.skipped)

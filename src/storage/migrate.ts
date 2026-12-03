@@ -407,7 +407,7 @@ function backfillSearch(db: AppDatabase): void {
 }
 
 /** 恢复旧备份时用它判断备份 schema 是否比当前应用新。 */
-export const CURRENT_SCHEMA_VERSION = 16
+export const CURRENT_SCHEMA_VERSION = 18
 
 const COST_SCHEMA = `
 CREATE TABLE material_digests (
@@ -440,7 +440,7 @@ CREATE TABLE teacher_persona (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   name TEXT NOT NULL DEFAULT '老师',
   pronoun TEXT NOT NULL DEFAULT 'she',
-  tone TEXT NOT NULL DEFAULT 'warm-rigorous',
+  tone TEXT NOT NULL DEFAULT '温和而严格',
   boundaries_json TEXT NOT NULL DEFAULT '[]',
   version INTEGER NOT NULL DEFAULT 1,
   updated_at TEXT NOT NULL
@@ -654,7 +654,7 @@ export function migrate(db: AppDatabase): void {
       const at = nowIso()
       db.run(
         `INSERT INTO teacher_persona(id, name, pronoun, tone, boundaries_json, version, updated_at)
-         VALUES (1, '老师', 'she', 'warm-rigorous', '[]', 1, ?)`,
+         VALUES (1, '老师', 'she', '温和而严格', '[]', 1, ?)`,
         at,
       )
       db.run(
@@ -718,6 +718,20 @@ export function migrate(db: AppDatabase): void {
       // 1.6.0：课堂可以不分讲了，从头到尾按内容一段一段连续讲；老课按原来的分讲界面显示。
       db.exec("ALTER TABLE study_sessions ADD COLUMN layout TEXT NOT NULL DEFAULT 'lecture'")
       db.run('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)', 16, nowIso())
+    })
+  }
+  if (!hasVersion(db, 17)) {
+    db.transaction(() => {
+      // 1.6.10：停一下的作答不再石沉大海，老师当场给一句轻反馈；老作答保持空串。
+      db.exec("ALTER TABLE study_checks ADD COLUMN feedback TEXT NOT NULL DEFAULT ''")
+      db.run('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)', 17, nowIso())
+    })
+  }
+  if (!hasVersion(db, 18)) {
+    db.transaction(() => {
+      // 语气字段从英文代号改成中文；旧的人格数据跟着迁过来。
+      db.exec("UPDATE teacher_persona SET tone = '温和而严格' WHERE tone = 'warm-rigorous'")
+      db.run('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)', 18, nowIso())
     })
   }
 }

@@ -49,7 +49,7 @@ const CONTINUOUS_SYSTEM = [
   '每一段覆盖连续的 1 到 5 页；按课件顺序往下排，后面的段不能讲回前面的页。',
   '这一批的每一页都必须出现在且只出现在一段里：不能漏页，不能重复，不能把页留给下一批。封面、目录、版权、致谢也要用一句话带过，不要跳过。',
   '怎么分段按内容判断，不按页数平均切：一个概念连同它的推导、例子可以放在一段；换主题、换问题、换章节才断开。',
-  'explain 是 220 到 420 字的一段连贯口语讲解：先一句话点题，再把机制或因果讲透，中间给一个具体例子或反例，最后提醒最容易误解的地方。不要分点、不要小标题、不要「第一、第二」，就像老师当面讲一段话。',
+  'explain 是 220 到 420 字的一段连贯口语讲解：先一句话点题，再把机制或因果讲透，中间给一个具体例子或反例，最后提醒最容易误解的地方；按内容自然流动，不必机械对齐这个顺序。不要分点、不要小标题、不要「第一、第二」，就像老师当面讲一段话。',
   'quote 从这一段覆盖的页里逐字复制一句最关键的原文，不改写、不合并句子；title 是这一段讲什么，不超过 20 字。',
   '不要编造原文没有的事实。',
 ].join('\n')
@@ -158,7 +158,7 @@ export async function planContinuous(
             habits: input.habits,
             repairNote: attempt ? lastError : undefined,
           })
-          const raw = await client.complete(prompt.system, prompt.user, 12_000, 'disabled', 'plan-continuous')
+          const raw = await client.complete(prompt.system, prompt.user, 12_000, 'enabled', 'plan-continuous')
           sections = parseContinuousPlan(raw, { allowedPages, maxSections: allowedPages.length })
         } catch (error) {
           lastError = error instanceof Error ? error.message : '输出不合格'

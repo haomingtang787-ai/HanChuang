@@ -15,7 +15,7 @@ import type {
   TeacherPersonaInput,
   TeacherPromptContext,
 } from '../shared/teacher'
-import { TEACHER_MEMORY_KINDS } from '../shared/teacher'
+import { DEFAULT_TONE, TEACHER_MEMORY_KINDS } from '../shared/teacher'
 import { TeacherStore } from '../storage/teacherStore'
 
 const NAME_MAX = 24
@@ -75,7 +75,7 @@ function personaInput(body: unknown): TeacherPersonaInput {
   return {
     name,
     pronoun,
-    tone: text(body.tone, TONE_MAX, '语气', 'warm-rigorous'),
+    tone: text(body.tone, TONE_MAX, '语气', DEFAULT_TONE),
     boundaries: stringList(body.boundaries, 8, 160, '边界'),
   }
 }

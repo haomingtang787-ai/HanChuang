@@ -357,6 +357,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .hc-check-done { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .hc-check-my { color: var(--hc-text); }
 .hc-check-tag { font-size: 12px; color: var(--hc-good); }
+.hc-check-feedback { flex-basis: 100%; color: var(--hc-quote-text); font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
 
 .hc-card-title { font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 9px; letter-spacing: 0.01em; }
 .hc-card-title::before { content: ''; display: inline-block; width: 3px; height: 14px; border-radius: 999px; background: var(--hc-brass); flex-shrink: 0; }
@@ -439,6 +440,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .hc-composer-foot { display: flex; align-items: center; gap: 12px; max-width: 820px; margin: 9px auto 0; font-size: 12px; color: var(--hc-muted); }
 .hc-model-select { width: auto; max-width: 220px; padding: 3px 9px; font-size: 12px; border-radius: 999px; background: var(--hc-panel-soft); }
 .hc-model-static { color: var(--hc-muted); }
+.hc-think {
+  padding: 3px 11px; font-size: 12px; border-radius: 999px; letter-spacing: 0.02em;
+  background: var(--hc-panel-soft); color: var(--hc-muted); box-shadow: none;
+}
+.hc-think:hover:not(:disabled) { color: var(--hc-accent); border-color: var(--hc-accent); background: var(--hc-panel); box-shadow: none; }
+.hc-think.active { color: var(--hc-accent); border-color: var(--hc-accent); background: var(--hc-accent-soft); font-weight: 600; }
+.hc-think.active::before { content: '●'; font-size: 8px; margin-right: 4px; vertical-align: 1px; }
 .hc-usage { border: none; background: none; color: var(--hc-muted); font-size: 12px; padding: 2px 4px; margin-left: auto; box-shadow: none; font-variant-numeric: tabular-nums; }
 .hc-usage:hover { color: var(--hc-accent); background: none; transform: none; box-shadow: none; }
 .hc-finished-note { max-width: 820px; margin: 0 auto; color: var(--hc-muted); padding: 6px 0; }

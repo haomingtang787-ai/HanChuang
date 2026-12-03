@@ -54,7 +54,8 @@ describe('习惯画像', () => {
   it('没写习惯时不给模型塞任何假偏好', () => {
     const brief = habitBrief(DEFAULT_HABITS)
     expect(brief).not.toContain('分钟')
-    expect(brief).toContain('按默认讲法')
+    expect(brief).toContain('不要假设他的偏好')
+    expect(brief).not.toContain('先给定义')
   })
 
   it('习惯文本压到 160 字以内并去掉首尾空白', () => {

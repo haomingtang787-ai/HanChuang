@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-export type AiConfigFile = { baseUrl: string; model: string; visionModel?: string; apiKey: string }
+export type AiConfigFile = { baseUrl: string; model: string; visionModel?: string; apiKey: string; thinking?: boolean }
 
 /** 复习目标：每天想评几张卡、看几道错题，以及要不要在本机弹提醒。 */
 export type ReviewSettings = {
@@ -133,6 +133,7 @@ function readAi(value: unknown): AiConfigFile | null {
     model,
     visionModel: typeof raw.visionModel === 'string' && raw.visionModel.trim() ? raw.visionModel.trim() : undefined,
     apiKey: raw.apiKey,
+    thinking: raw.thinking === true,
   }
 }
 

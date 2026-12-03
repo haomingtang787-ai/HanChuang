@@ -159,7 +159,7 @@ export async function digestMaterial(
       let lastError = ''
       for (let attempt = 0; attempt < 2 && !digest; attempt += 1) {
         try {
-          const raw = await client.complete(DIGEST_SYSTEM, buildDigestPrompt(chunk, attempt ? lastError : undefined), 4000, 'disabled', 'digest')
+          const raw = await client.complete(DIGEST_SYSTEM, buildDigestPrompt(chunk, attempt ? lastError : undefined), 4000, 'enabled', 'digest')
           const parsed = parseDigest(raw)
           digest = { ...parsed, index: chunk.index, range: parsed.range || chunk.range }
         } catch (error) {

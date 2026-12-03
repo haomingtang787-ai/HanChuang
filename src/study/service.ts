@@ -43,6 +43,7 @@ import { planPagewise } from './pagewise'
 import { planContinuous } from './continuous'
 import { parseQuizGrade, parseStudyPlan, parseStudyQuiz, parseStudySummary, parseTeacherNote, parseTeachback, type StudyPlanDraft } from './parse'
 import {
+  buildCheckFeedbackPrompt,
   buildStudyChatPrompt,
   buildStudyPlanPrompt,
   buildStudyQuizGradePrompt,
@@ -74,6 +75,9 @@ const MAX_MESSAGE_CHARS = 4_000
 const MAX_ANSWER_CHARS = 2_000
 const MAX_TOOL_ANSWER_CHARS = 1_200
 const MAX_SEARCH_QUERY_CHARS = 80
+const MAX_FEEDBACK_CHARS = 400
+/** 讲义页原文进提示词的上限；一页讲义通常远小于此，够老师对照原句。 */
+const PAGE_EXCERPT_MAX = 1_600
 
 /** 小讲来源可能是“第 2 页”或“p.14”，错题卡能显示页码就显示，找不到就留空。 */
 function pageNumberFromSource(source: string): number | null {
@@ -350,7 +354,8 @@ export class StudyService {
         const prompt = buildStudyPlanPrompt(planInput)
         this.progress({ ...progressBase, phase: 'planning', done: 0, total: 0 })
         // 24 讲 × 8 段的讲稿 JSON 换算成 token 轻松超过 8000；上限太小会被截断成非法 JSON。
-        const raw = await client.complete(prompt.system, prompt.user, 24_000, 'disabled', 'plan')
+        // 备课是整门课的地基，默认开深度思考；课堂对话仍跟随底部 Think 开关。
+        const raw = await client.complete(prompt.system, prompt.user, 24_000, 'enabled', 'plan')
         try {
           plan = parseStudyPlan(raw, {
             title: input.title || meta.displayName,
@@ -359,7 +364,7 @@ export class StudyService {
         } catch (error) {
           if (!(error instanceof ArgumentError)) throw error
           const repair = buildStudyPlanPrompt({ ...planInput, repairNote: error.message })
-          const repaired = await client.complete(repair.system, repair.user, 24_000, 'disabled', 'plan-repair')
+          const repaired = await client.complete(repair.system, repair.user, 24_000, 'enabled', 'plan-repair')
           plan = parseStudyPlan(repaired, {
             title: input.title || meta.displayName,
             subject: input.subject || '',
@@ -499,13 +504,17 @@ export class StudyService {
         mode: input.mode,
         slide: unit ? this.slideBriefForUnit(unit, pages) : undefined,
         focus: focusPages.length > 0
-          ? focusPages.map((page) => ({ page: page.pageNumber, text: page.text.trim().slice(0, 900) }))
+          ? focusPages.map((page) => ({ page: page.pageNumber, text: page.text.trim().slice(0, PAGE_EXCERPT_MAX) }))
           : undefined,
       })
       const answer = (await this.client({
         sessionId: session.id,
         documentVersionId: session.document_version_id,
-      }).complete(prompt.system, prompt.user, 3000, 'disabled', 'chat')).trim()
+      }).chat([
+        { role: 'system', content: prompt.system },
+        ...prompt.history,
+        { role: 'user', content: prompt.user },
+      ], { maxTokens: 3000, kind: 'chat' })).trim()
       if (!answer) throw new AiError('AI_FAILED', '模型没有返回讲解。')
       const timestamp = nowIso()
       const citations = this.mergeCitations(
@@ -584,7 +593,7 @@ export class StudyService {
       if (input.tool === 'summary') {
         const material = studyMaterial(units, input.unitOrdinal)
         const prompt = buildStudySummaryToolPrompt({ title: session.title, material, unit, habits })
-        const text = (await client.complete(prompt.system, prompt.user, 2200, 'disabled', 'tool-summary')).trim()
+        const text = (await client.complete(prompt.system, prompt.user, 2200, undefined, 'tool-summary')).trim()
         if (!text) throw new AiError('AI_FAILED', '模型没有返回总结。')
         const pages = this.citationPages(session.document_version_id)
         const citations = citationsForUnits(units, input.unitOrdinal).map((citation) => ({
@@ -605,7 +614,7 @@ export class StudyService {
       if (input.tool === 'quiz') {
         const material = studyMaterial(units, input.unitOrdinal)
         const prompt = buildStudyQuizPrompt({ title: session.title, material, unit, habits })
-        const raw = await client.complete(prompt.system, prompt.user, 2200, 'disabled', 'tool-quiz')
+        const raw = await client.complete(prompt.system, prompt.user, 2200, undefined, 'tool-quiz')
         const parsed = parseStudyQuiz(raw)
         const pages = this.citationPages(session.document_version_id)
         const questions: StudyQuizQuestion[] = parsed.questions.map((question) => ({
@@ -651,7 +660,7 @@ export class StudyService {
           })),
           answers: input.answers,
         })
-        const raw = await client.complete(prompt.system, prompt.user, 1800, 'disabled', 'tool-quiz-grade')
+        const raw = await client.complete(prompt.system, prompt.user, 1800, undefined, 'tool-quiz-grade')
         const grade = parseQuizGrade(raw)
         const unitOrdinal = unit?.ordinal ?? -1
         const unitPageNumber = singlePageNumber(unit?.source ?? '')
@@ -733,7 +742,7 @@ export class StudyService {
       if (input.tool === 'teachback') {
         const material = studyMaterial(units, input.unitOrdinal)
         const prompt = buildStudyTeachbackPrompt({ title: session.title, material, unit, answer: input.answer })
-        const raw = await client.complete(prompt.system, prompt.user, 1800, 'disabled', 'tool-teachback')
+        const raw = await client.complete(prompt.system, prompt.user, 1800, undefined, 'tool-teachback')
         const feedback = parseTeachback(raw)
         this.saveToolArtifact(
           session.id,
@@ -771,7 +780,7 @@ export class StudyService {
         checks,
       })
       const client = this.client({ sessionId: session.id, documentVersionId: session.document_version_id })
-      const raw = await client.complete(prompt.system, prompt.user, 3000, 'disabled', 'summary')
+      const raw = await client.complete(prompt.system, prompt.user, 3000, undefined, 'summary')
       const summary = parseStudySummary(raw)
       this.store.saveSummary(sessionId, summary, nowIso())
       // 手记是老师下一次课的记忆，不是学习总结的替代品：失败只记日志，不能把总结退回去。
@@ -785,7 +794,7 @@ export class StudyService {
             messages,
             checks,
           })
-          const noteRaw = await client.complete(notePrompt.system, notePrompt.user, 2_000, 'disabled', 'teacher-note')
+          const noteRaw = await client.complete(notePrompt.system, notePrompt.user, 2_000, undefined, 'teacher-note')
           const note = parseTeacherNote(noteRaw)
           this.options.teacher.saveNote(sessionId, note)
           // 手记里的观察先落成“待确认记忆”；失败只警告，不能把手记或总结退回去。
@@ -842,10 +851,10 @@ export class StudyService {
   }
 
   /**
-   * 学生回答「停一下」的问题。这一步不调模型、不判对错，只把真实作答留作证据；
-   * 掌握程度由最后的总结基于这些作答来判断，避免凭感觉写「已掌握」。
+   * 学生回答「停一下」的问题：先把作答留作证据，再让老师当场回一句轻反馈。
+   * 反馈失败（模型/预算问题）不影响作答落库，最后总结仍按真实作答判断掌握程度。
    */
-  check(body: unknown): Result<StudySessionDetail> {
+  async check(body: unknown): Promise<Result<StudySessionDetail>> {
     const requestId = randomUUID()
     try {
       const input = this.checkBody(body)
@@ -855,6 +864,22 @@ export class StudyService {
       const segment = unit.segments[input.segmentIndex]
       if (!segment) throw new ArgumentError('找不到这一句对应的讲解。')
       if (!segment.check) throw new ArgumentError('这一句没有「停一下」的问题，不用作答。')
+      let feedback = ''
+      try {
+        const prompt = buildCheckFeedbackPrompt({
+          question: segment.check,
+          answer: input.answer,
+          source: segment.source,
+          explain: segment.explain,
+        })
+        const raw = await this.client({
+          sessionId: session.id,
+          documentVersionId: session.document_version_id,
+        }).complete(prompt.system, prompt.user, 500, undefined, 'check-feedback')
+        feedback = raw.trim().slice(0, MAX_FEEDBACK_CHARS)
+      } catch (error) {
+        console.warn('study', error)
+      }
       this.store.upsertCheck({
         id: randomUUID(),
         session_id: session.id,
@@ -862,6 +887,7 @@ export class StudyService {
         segment_index: input.segmentIndex,
         question: segment.check,
         answer: input.answer,
+        feedback,
         created_at: nowIso(),
       })
       return ok(requestId, this.detail(session.id))
@@ -1146,7 +1172,8 @@ export class StudyService {
     for (const page of pages) {
       byPage.set(page.id, {
         pageId: page.id,
-        pageNumber: Number(page.ordinal) + 1,
+        // pages.ordinal 入库时就是 1 起的页码，这里直接透传，不能再 +1。
+        pageNumber: Number(page.ordinal),
         text: '',
         blocks: [],
       })
@@ -1187,7 +1214,7 @@ export class StudyService {
       pages: unitPages.map((page) => page.pageNumber),
       excerpts: unitPages.map((page) => ({
         page: page.pageNumber,
-        text: page.text.trim().slice(0, 900),
+        text: page.text.trim().slice(0, PAGE_EXCERPT_MAX),
       })),
     }
   }
@@ -1375,6 +1402,7 @@ export class StudyService {
       segmentIndex: Number(row.segment_index),
       question: row.question,
       answer: row.answer,
+      feedback: row.feedback ?? '',
       createdAt: row.created_at,
     }))
   }

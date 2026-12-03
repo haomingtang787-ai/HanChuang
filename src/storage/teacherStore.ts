@@ -9,6 +9,7 @@ import type {
   TeacherPersonaInput,
   TeacherPronoun,
 } from '../shared/teacher'
+import { DEFAULT_TONE } from '../shared/teacher'
 
 export type TeacherPersonaRow = {
   id: number
@@ -129,7 +130,8 @@ export class TeacherStore {
     const at = new Date().toISOString()
     this.db.run(
       `INSERT OR IGNORE INTO teacher_persona(id, name, pronoun, tone, boundaries_json, version, updated_at)
-       VALUES (1, '老师', 'she', 'warm-rigorous', '[]', 1, ?)`,
+       VALUES (1, '老师', 'she', ?, '[]', 1, ?)`,
+      DEFAULT_TONE,
       at,
     )
     return personaOf(this.db.get<TeacherPersonaRow>('SELECT * FROM teacher_persona WHERE id = 1')!)
@@ -311,8 +313,9 @@ export class TeacherStore {
       this.db.run('DELETE FROM teacher_memory')
       this.db.run(
         `UPDATE teacher_persona
-         SET name = '老师', pronoun = 'she', tone = 'warm-rigorous', boundaries_json = '[]', version = 1, updated_at = ?
+         SET name = '老师', pronoun = 'she', tone = ?, boundaries_json = '[]', version = 1, updated_at = ?
          WHERE id = 1`,
+        DEFAULT_TONE,
         at,
       )
       this.db.run(

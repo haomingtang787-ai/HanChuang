@@ -125,7 +125,7 @@ const desk = {
   },
   ai: {
     status: () => invoke<import('../shared/ai').AiConfigView>(IpcChannel.aiStatus, {}),
-    saveConfig: (body: { baseUrl: string; model: string; visionModel?: string; apiKey: string }) =>
+    saveConfig: (body: { baseUrl: string; model: string; visionModel?: string; apiKey: string; thinking?: boolean }) =>
       invoke<import('../shared/ai').AiConfigView>(IpcChannel.aiSaveConfig, body),
     test: (body: { baseUrl?: string; model?: string; apiKey?: string } = {}) =>
       invoke<import('../shared/ai').AiTestResult>(IpcChannel.aiTest, body),
