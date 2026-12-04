@@ -302,6 +302,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   font-size: 11.5px; color: var(--hc-muted); font-variant-numeric: tabular-nums;
   border: 1px solid var(--hc-border); border-radius: 999px; padding: 1px 9px; background: var(--hc-panel-soft);
 }
+button.hc-cite { font-family: inherit; cursor: pointer; }
+button.hc-cite:hover { color: var(--hc-text); border-color: var(--hc-accent); }
 .hc-typing { display: flex; align-items: center; gap: 4px; }
 .hc-typing .hc-teacher-label { margin: 0 6px 0 0; }
 .hc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--hc-muted); animation: hc-blink 1.2s infinite; }

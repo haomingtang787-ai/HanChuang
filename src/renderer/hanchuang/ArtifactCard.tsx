@@ -5,10 +5,11 @@ type Props = {
   artifact: StudyArtifact
   units?: StudyUnit[]
   onMakeCards?: (unitOrdinal: number) => void
+  onOpenPage?: (pageNumber: number) => void
 }
 
 /** 工具生成物卡片：总结 / 大纲 / 找原文 / 复述批改。题测由 QuizCard 单独渲染。 */
-export function ArtifactCard({ artifact, units, onMakeCards }: Props) {
+export function ArtifactCard({ artifact, units, onMakeCards, onOpenPage }: Props) {
   const body = artifact.body
   if (artifact.kind === 'summary') {
     const citations = body.citations ?? []
@@ -19,11 +20,22 @@ export function ArtifactCard({ artifact, units, onMakeCards }: Props) {
         {body.text && <RichText text={body.text} />}
         {citations.length > 0 && (
           <div className="hc-cites">
-            {citations.map((cite, index) => (
-              <span key={index} className="hc-cite">
-                第{cite.unitOrdinal + 1}讲 {cite.unitTitle}{cite.pageNumber ? ` · 第${cite.pageNumber}页` : ''}
-              </span>
-            ))}
+            {citations.map((cite, index) => {
+              const label = `第${cite.unitOrdinal + 1}讲 ${cite.unitTitle}${cite.pageNumber ? ` · 第${cite.pageNumber}页` : ''}`
+              return cite.pageNumber && onOpenPage ? (
+                <button
+                  key={index}
+                  type="button"
+                  className="hc-cite"
+                  title={`打开第 ${cite.pageNumber} 页对照原文`}
+                  onClick={() => onOpenPage(cite.pageNumber!)}
+                >
+                  {label}
+                </button>
+              ) : (
+                <span key={index} className="hc-cite">{label}</span>
+              )
+            })}
           </div>
         )}
         {onMakeCards && unitOrdinal !== null && (

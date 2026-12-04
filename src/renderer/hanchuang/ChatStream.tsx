@@ -17,6 +17,7 @@ type Props = {
   onMakeCards: (unitOrdinal: number) => void
   onExplainDetail: (unit: StudyUnit, segmentIndex: number) => void
   onPreview: (unit: StudyUnit, segmentIndex: number) => void
+  onOpenPage: (pageNumber: number) => void
 }
 
 /** 中间聊天流：讲课卡片、问答、工具生成物按时间排成一条流，像豆包一样往下滚。 */
@@ -124,7 +125,15 @@ export function ChatStream(props: Props) {
                 {message.citations.length > 0 && (
                   <div className="hc-cites">
                     {message.citations.map((cite, j) => (
-                      <span key={j} className="hc-cite">第{cite.pageNumber}页</span>
+                      <button
+                        key={j}
+                        type="button"
+                        className="hc-cite"
+                        title={`打开第 ${cite.pageNumber} 页对照原文`}
+                        onClick={() => props.onOpenPage(cite.pageNumber)}
+                      >
+                        第{cite.pageNumber}页
+                      </button>
                     ))}
                   </div>
                 )}
@@ -154,7 +163,7 @@ export function ChatStream(props: Props) {
           if (item.artifact.kind === 'quiz') {
             return <QuizCard key={item.artifact.id} artifact={item.artifact} busy={busy !== null} onGrade={props.onGradeQuiz} />
           }
-          return <ArtifactCard key={item.artifact.id} artifact={item.artifact} units={detail.units} onMakeCards={props.onMakeCards} />
+          return <ArtifactCard key={item.artifact.id} artifact={item.artifact} units={detail.units} onMakeCards={props.onMakeCards} onOpenPage={props.onOpenPage} />
         })}
 
         {busy === 'create' && (

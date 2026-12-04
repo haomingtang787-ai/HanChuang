@@ -14,7 +14,7 @@ import { SourcePane } from './SourcePane'
 import { SourceSearch } from './SourceSearch'
 import {
   currentUnitOrdinal, estimateCostYuan, estimatePrepCost, formatYuan, formatYuanRange,
-  loadPanePref, loadPrepMode, loadSidebarOpen, loadStudyDays, nextSegment,
+  loadPanePref, loadPrepMode, loadSidebarOpen, loadStudyDays, nextSegment, pageRangeOf,
   prepPhaseLabel, savePanePref, saveSidebarOpen, streakOf, todayKey,
   totalSegments, touchStudyDay, withPendingUserMessage,
   type PanePref, type Reveal,
@@ -286,7 +286,7 @@ export function HanchuangApp() {
     void send(`详细讲这一段：${segment.source}`)
   }
 
-  function openPreview(quote: string): void {
+  function openPreview(quote: string, page?: number): void {
     if (!detailRef.current?.documentVersionId) {
       notify('info', '这堂课找不到对应的课件原文')
       return
@@ -295,6 +295,7 @@ export function HanchuangApp() {
       documentVersionId: detailRef.current.documentVersionId,
       title: detailRef.current.title,
       quote,
+      page: typeof page === 'number' && page > 0 ? page : undefined,
     })
     setPane((prev) => ({ ...prev, open: true }))
   }
@@ -306,6 +307,22 @@ export function HanchuangApp() {
       title: hit.displayName,
       quote: '',
       page: typeof hit.pageNumber === 'number' && hit.pageNumber > 0 ? hit.pageNumber : undefined,
+    })
+    setPane((prev) => ({ ...prev, open: true }))
+  }
+
+  /** 点回答下的「第 X 页」：直接翻到那一页，不再靠引文搜索碰运气。 */
+  function openPreviewPage(pageNumber: number): void {
+    const current = detailRef.current
+    if (!current?.documentVersionId || !Number.isFinite(pageNumber) || pageNumber <= 0) {
+      notify('info', '这堂课找不到对应的课件原文')
+      return
+    }
+    setPreview({
+      documentVersionId: current.documentVersionId,
+      title: current.title,
+      quote: '',
+      page: pageNumber,
     })
     setPane((prev) => ({ ...prev, open: true }))
   }
@@ -641,7 +658,8 @@ export function HanchuangApp() {
                 return
               }
               const ordinal = currentUnitOrdinal(detail.units, revealed) ?? 0
-              openPreview(detail.units[ordinal]?.source ?? '')
+              const unit = detail.units[ordinal]
+              openPreview(unit?.source ?? '', pageRangeOf(unit?.source ?? '')?.start)
             }}
           >
             原课件
@@ -695,7 +713,14 @@ export function HanchuangApp() {
               onGradeQuiz={(answers) => void gradeQuiz(answers)}
               onMakeCards={(unitOrdinal) => void makeCards(unitOrdinal)}
               onExplainDetail={(unit, segmentIndex) => explainDetail(unit, segmentIndex)}
-              onPreview={(unit, segmentIndex) => openPreview(unit.segments[segmentIndex]?.source ?? unit.source)}
+              onPreview={(unit, segmentIndex) => {
+                const range = pageRangeOf(unit.source)
+                openPreview(
+                  unit.segments[segmentIndex]?.source ?? unit.source,
+                  range && range.start === range.end ? range.start : undefined,
+                )
+              }}
+              onOpenPage={(pageNumber) => openPreviewPage(pageNumber)}
             />
             {usageOpen && (
               <div className="hc-usage-pop">
