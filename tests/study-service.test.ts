@@ -212,6 +212,32 @@ describe('AI 私教学习会话', () => {
     expect(chatCall.messages.at(-1).content).toContain('为什么一定是叶绿体')
   })
 
+  it('聊天会按问题跨页检索原句，老师不用让学生自己翻页', async () => {
+    configure()
+    const page2 = randomUUID()
+    db.run(
+      `INSERT INTO pages(id, document_version_id, ordinal, source_kind, source_number, image_relpath, width, height, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      page2, VERSION_ID, 2, 'pdf', 2, 'artifacts/page2.png', 100, 100, 'ready',
+    )
+    db.run(
+      `INSERT INTO blocks(id, document_version_id, page_id, ordinal, kind, text, locator_json, extraction_method, review_state)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      randomUUID(), VERSION_ID, page2, 0, 'page_text',
+      '多通道是指同一时刻有多路数据在传输。', '{}', 'pdf-text', 'unverified',
+    )
+    const fetchImpl = fakeFetch()
+    const service = await configuredService(fetchImpl as unknown as typeof fetch)
+    const created = await service.create({ requestId: randomUUID(), documentVersionId: VERSION_ID, title: '光合作用课件' })
+    expect(created.ok).toBe(true)
+    const sessionId = created.ok ? created.data.sessionId : ''
+    const sent = await service.send({ sessionId, content: '多通道是什么意思？', unitOrdinal: 0 })
+    expect(sent.ok).toBe(true)
+    const chatCall = JSON.parse(String((fetchImpl.mock.calls[1][1] as RequestInit).body))
+    const promptText = String(chatCall.messages.at(-1)?.content ?? '')
+    expect(promptText).toContain('第 2 页：多通道是指同一时刻有多路数据在传输')
+  })
+
   it('最后生成结构化学习分析总结并持久化', async () => {
     configure()
     const fetchImpl = fakeFetch()

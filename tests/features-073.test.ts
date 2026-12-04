@@ -282,7 +282,7 @@ describe('0.7.3 对照讲义引用', () => {
     expect(citation?.blockId).toBeNull()
   })
 
-  it('提示词带当前讲页码与原句，并把“先指页再解释”写进 system', async () => {
+  it('提示词带当前讲页码与原句，并把“引用必须带原句”写进 system', async () => {
     const fetchImpl = fakeFetch()
     const app = service(fetchImpl)
     const created = await app.create({ requestId: randomUUID(), documentVersionId: versionId, title: '光合作用课件' })
@@ -314,7 +314,8 @@ describe('0.7.3 对照讲义引用', () => {
       habits: { name: '小明', pace: 'slow', style: 'story', minutes: 25, window: 'evening', avoid: 'long' },
       slide: { pages: [12], excerpts: [{ page: 12, text: '光合作用发生在叶绿体。叶绿体里的叶绿素吸收光能。' }] },
     })
-    expect(prompt.system).toContain('先指出')
+    expect(prompt.system).toContain('把原句直接带出来')
+    expect(prompt.system).toContain('不要只丢一句')
     expect(prompt.user).toContain('当前讲的讲义页')
     expect(prompt.user).toContain('第 12 页')
     expect(prompt.user).toContain('光合作用发生在叶绿体')

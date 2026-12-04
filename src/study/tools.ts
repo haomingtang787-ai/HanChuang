@@ -176,3 +176,135 @@ export function citationsForUnits(units: StudyUnit[], unitOrdinal?: number | nul
     })),
   ).slice(0, 12)
 }
+
+/** 问句里的疑问框架先剥掉，剩下的才是学生真正在问的东西。 */
+const QUESTION_FRAMES = [
+  '是什么意思', '什么意思', '什么是', '是什么', '为什么', '为啥', '怎么样', '怎么', '如何',
+  '请问', '老师', '能不能', '可不可以', '是不是', '有没有', '帮我', '讲一讲', '讲讲',
+  '解释一下', '解释', '说一下', '说说', '一下', '我没懂', '我不懂', '没听懂', '没看懂',
+  '听不懂', '看不懂', '不明白', '这个', '那个',
+]
+
+/** 整段命中只是这些泛词时不算相关，避免「为什么/这个」把整门课都检索出来。 */
+const GENERIC_TERMS = new Set([
+  '什么', '这个', '那个', '这些', '那些', '这里', '那里', '哪里', '一定', '应该', '可能',
+  '需要', '因为', '所以', '但是', '如果', '那么', '这样', '那样', '我们', '你们', '他们',
+  '自己', '知道', '觉得', '明白', '意思', '问题', '内容', '时候', '现在', '还是', '就是',
+  '到底', '关于', '相关', '区别', '关系', '例子', '展开', '详细', '具体', '通俗', '课件',
+  '讲的', '讲到', '没讲', '还没', '学生', '上课', '下课', '听懂',
+])
+
+function comparableChar(ch: string): boolean {
+  const code = ch.codePointAt(0) ?? 0
+  return (code >= 48 && code <= 57)
+    || (code >= 65 && code <= 90)
+    || (code >= 97 && code <= 122)
+    || (code >= 0x4e00 && code <= 0x9fff)
+}
+
+function longestComparableRun(source: string, text: string): { term: string; start: number; length: number } | null {
+  const a = source.toLocaleLowerCase()
+  const b = text.toLocaleLowerCase()
+  if (a.length < 2 || b.length < 2) return null
+  let bestLength = 0
+  let bestEnd = 0
+  let previous = new Uint16Array(b.length + 1)
+  let current = new Uint16Array(b.length + 1)
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      if (a[i - 1] === b[j - 1] && comparableChar(a[i - 1])) {
+        current[j] = previous[j - 1] + 1
+        if (current[j] > bestLength) {
+          bestLength = current[j]
+          bestEnd = j
+        }
+      } else {
+        current[j] = 0
+      }
+    }
+    const swap = previous
+    previous = current
+    current = swap
+    current.fill(0)
+  }
+  if (bestLength < 2) return null
+  return { term: text.slice(bestEnd - bestLength, bestEnd), start: bestEnd - bestLength, length: bestLength }
+}
+
+function acceptableRun(run: { term: string; start: number; length: number }, text: string): boolean {
+  const term = run.term.toLocaleLowerCase()
+  if (GENERIC_TERMS.has(term)) return false
+  const cjk = /[\u4e00-\u9fff]/.test(run.term)
+  const latin = /[a-z0-9]/i.test(run.term)
+  if (!cjk && latin) {
+    if (run.length < 3 && !/[A-Z]/.test(run.term)) return false
+    const before = text[run.start - 1] ?? ''
+    const after = text[run.start + run.length] ?? ''
+    if (/[a-z0-9]/i.test(before) || /[a-z0-9]/i.test(after)) return false
+  }
+  return true
+}
+
+/**
+ * 学生这一问和一段材料逐字重合的最长片段。
+ * 用途是给聊天做本地检索：课件里没写到的词宁可检索不到，也不要硬凑相关。
+ */
+export function bestSharedTerm(question: string, text: string): { term: string; start: number; length: number } | null {
+  let cleaned = question.trim()
+  if (!cleaned) return null
+  for (const frame of QUESTION_FRAMES) cleaned = cleaned.split(frame).join(' ')
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const run = longestComparableRun(cleaned, text)
+    if (!run) return null
+    if (acceptableRun(run, text)) return run
+    const at = cleaned.toLocaleLowerCase().indexOf(run.term.toLocaleLowerCase())
+    if (at < 0) return null
+    cleaned = `${cleaned.slice(0, at)} ${cleaned.slice(at + run.term.length)}`
+  }
+  return null
+}
+
+export type RelatedStudyExcerpt = {
+  unitOrdinal: number
+  unitTitle: string
+  segmentIndex: number
+  source: string
+}
+
+/**
+ * 按学生的问题跨全部讲次检索原句。讲师的讲稿只是缓存，学生问到的任何一讲都要能翻出来，
+ * 所以这里不只看当前小讲，也看标题、必须掌握和讲解里出现的关键词。
+ */
+export function relatedStudyExcerpts(units: StudyUnit[], question: string, limit = 3): RelatedStudyExcerpt[] {
+  if (!question.trim()) return []
+  const scored: Array<RelatedStudyExcerpt & { score: number }> = []
+  for (const unit of units) {
+    const curated = `${unit.title} ${unit.keyPoints.join(' ')}`
+    for (const [segmentIndex, segment] of unit.segments.entries()) {
+      if (!segment.source.trim()) continue
+      const sourceHit = bestSharedTerm(question, segment.source)
+      const curatedHit = sourceHit ? null : bestSharedTerm(question, curated)
+      const explainHit = sourceHit || curatedHit ? null : bestSharedTerm(question, segment.explain)
+      const hit = sourceHit ?? curatedHit ?? explainHit
+      if (!hit) continue
+      const score = hit.length + (sourceHit ? 3 : 0) + (curatedHit ? 2 : 0)
+      scored.push({ unitOrdinal: unit.ordinal, unitTitle: unit.title, segmentIndex, source: segment.source, score })
+    }
+  }
+  scored.sort((a, b) => b.score - a.score || a.unitOrdinal - b.unitOrdinal || a.segmentIndex - b.segmentIndex)
+  const picked: typeof scored = []
+  const perUnit = new Map<number, number>()
+  for (const item of scored) {
+    const used = perUnit.get(item.unitOrdinal) ?? 0
+    if (used >= 2) continue
+    perUnit.set(item.unitOrdinal, used + 1)
+    picked.push(item)
+    if (picked.length >= limit) break
+  }
+  return picked.map((item) => ({
+    unitOrdinal: item.unitOrdinal,
+    unitTitle: item.unitTitle,
+    segmentIndex: item.segmentIndex,
+    source: item.source,
+  }))
+}

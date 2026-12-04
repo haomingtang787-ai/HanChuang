@@ -55,9 +55,11 @@ import {
   mergeOpening,
 } from './prompt'
 import {
+  bestSharedTerm,
   citationsForUnits,
   isStudySkill,
   outlineStudyUnits,
+  relatedStudyExcerpts,
   routeStudySkill,
   routeStudyToolIntent,
   searchQueryFrom,
@@ -95,6 +97,22 @@ function singlePageNumber(source: string): number | null {
     return null
   }
   return pageNumberFromSource(source)
+}
+
+function splitSentences(text: string): string[] {
+  return text
+    .split(/[。！？!?；;\n]+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length >= 4)
+}
+
+/** 原页命中后只带命中的那句话，前后留一点上下文，免得把整页塞进提示词。 */
+function excerptAround(sentence: string, run: { start: number; length: number }): string {
+  const start = Math.max(0, run.start - 36)
+  const end = Math.min(sentence.length, run.start + run.length + 72)
+  const text = sentence.slice(start, end).trim().slice(0, 150)
+  if (!text) return ''
+  return `${start > 0 ? '…' : ''}${text}${end < sentence.length ? '…' : ''}`
 }
 
 export type StudyServiceOptions = {
@@ -453,6 +471,7 @@ export class StudyService {
         : units.find((item) => item.ordinal === input.unitOrdinal) ?? null
       const pages = this.citationPages(session.document_version_id)
       const focusPages = this.focusPagesForQuestion(input.content, pages)
+      const excerpts = this.excerptsForQuestion(input.content, units, pages, focusPages)
       // 说「找原文 / 总结这一讲 / 考考我」时先执行一次性工具，不再让模型陪聊一遍。
       const intent = routeStudyToolIntent(input.content)
       if (intent) {
@@ -506,6 +525,7 @@ export class StudyService {
         focus: focusPages.length > 0
           ? focusPages.map((page) => ({ page: page.pageNumber, text: page.text.trim().slice(0, PAGE_EXCERPT_MAX) }))
           : undefined,
+        excerpts: excerpts.length > 0 ? excerpts : undefined,
       })
       const answer = (await this.client({
         sessionId: session.id,
@@ -1244,6 +1264,52 @@ export class StudyService {
     if (wanted.size === 0) return []
     const ordered = pages.filter((page) => wanted.has(page.pageNumber))
     return ordered.slice(0, 3)
+  }
+
+  /**
+   * 讲稿只是缓存：学生问到任何一讲、任何一页，先在整份课程和原页里检索出原句，
+   * 老师才有东西可引用，不用让学生自己翻页。
+   */
+  private excerptsForQuestion(
+    question: string,
+    units: StudyUnit[],
+    pages: CitationPage[],
+    focusPages: CitationPage[],
+  ): Array<{ unitOrdinal?: number; unitTitle?: string; page?: number; text: string }> {
+    const excerpts: Array<{ unitOrdinal?: number; unitTitle?: string; page?: number; text: string }> = []
+    const seen = new Set<string>()
+    const push = (item: { unitOrdinal?: number; unitTitle?: string; page?: number; text: string }): void => {
+      const text = item.text.trim()
+      if (!text) return
+      const key = normalizeText(text).slice(0, 80)
+      if (!key || seen.has(key)) return
+      seen.add(key)
+      excerpts.push({ ...item, text })
+    }
+    for (const match of relatedStudyExcerpts(units, question, 3)) {
+      push({ unitOrdinal: match.unitOrdinal, unitTitle: match.unitTitle, text: match.source.slice(0, 240) })
+    }
+    const focused = new Set(focusPages.map((page) => page.pageNumber))
+    const hits: Array<{ page: number; text: string; score: number }> = []
+    for (const page of pages) {
+      if (focused.has(page.pageNumber)) continue
+      for (const sentence of splitSentences(page.text).slice(0, 120)) {
+        const run = bestSharedTerm(question, sentence)
+        if (!run) continue
+        const text = excerptAround(sentence, run)
+        if (text) hits.push({ page: page.pageNumber, text, score: run.length })
+      }
+    }
+    hits.sort((a, b) => b.score - a.score)
+    for (const hit of hits.slice(0, 3)) {
+      const key = normalizeText(hit.text)
+      const duplicated = excerpts.some((item) => {
+        const text = normalizeText(item.text)
+        return text.includes(key) || key.includes(text)
+      })
+      if (!duplicated) push({ page: hit.page, text: hit.text })
+    }
+    return excerpts.slice(0, 5)
   }
 
   private mergeCitations(base: StudySlideCitation[], extra: CitationPage[]): StudySlideCitation[] {

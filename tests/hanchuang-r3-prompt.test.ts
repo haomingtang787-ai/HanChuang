@@ -15,6 +15,18 @@ const unit: StudyUnit = {
   segments: [{ source: '原文一句话', explain: '讲解', check: '' }],
 }
 
+function manyUnits(count: number): StudyUnit[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `u${index}`,
+    ordinal: index,
+    title: `主题${index + 1}`,
+    source: index === 0 ? '第 1 页' : `第 ${index * 3 + 1}–${index * 3 + 3} 页`,
+    minutes: 5,
+    keyPoints: [`要点${index + 1}`],
+    segments: [{ source: `第 ${index + 1} 讲原文`, explain: `讲解${index + 1}`, check: '' }],
+  }))
+}
+
 describe('讲解深度', () => {
   test('备课提示词要求每段 180–330 字并走四步', () => {
     const prompt = buildStudyPlanPrompt({
@@ -103,6 +115,58 @@ describe('讲解深度', () => {
     expect(prompt.user).not.toContain('一句话总结')
     expect(prompt.system).not.toContain('先复述这段原文')
     expect(prompt.system).toContain('栏目名')
+  })
+
+  test('全课索引列全每一讲，并按当前进度标出已讲过、当前和还没讲到', () => {
+    const units = manyUnits(20)
+    const prompt = buildStudyChatPrompt({
+      overview: '总览',
+      outline: units.map((item) => item.title),
+      units,
+      unit: units[13],
+      messages: [],
+      question: '多通道是什么意思',
+      habits,
+    })
+    expect(prompt.user).toContain('当前进度：共 20 讲，正在讲第 14 讲')
+    expect(prompt.user).toContain('第 13 讲《主题13》（第 37–39 页）［已讲过］')
+    expect(prompt.user).toContain('第 14 讲《主题14》（第 40–42 页）［当前］')
+    expect(prompt.user).toContain('第 15 讲《主题15》（第 43–45 页）［还没讲到］')
+    expect(prompt.user).toContain('第 20 讲《主题20》')
+    expect(prompt.system).toContain('编号比它小的都已经讲过')
+    expect(prompt.system).toContain('不许说“还没讲到”')
+  })
+
+  test('索引预算不够时压要点，也不把后面的讲整段丢掉', () => {
+    const units = manyUnits(60).map((item) => ({
+      ...item,
+      keyPoints: Array.from({ length: 6 }, (_, index) => `第${index + 1}个必考考点要能复述`),
+    }))
+    const prompt = buildStudyChatPrompt({
+      overview: '总览',
+      outline: units.map((item) => item.title),
+      units,
+      unit: units[0],
+      messages: [],
+      question: '最后一讲讲什么',
+      habits,
+    })
+    expect(prompt.user).toContain('第 60 讲《主题60》（第 178–180 页）［还没讲到］')
+  })
+
+  test('检索到的原文按讲次和页码进提示词，引用不必让学生自己翻页', () => {
+    const prompt = buildStudyChatPrompt({
+      overview: '总览',
+      outline: ['第一讲'],
+      units: [unit],
+      unit,
+      messages: [],
+      question: '多通道是什么意思',
+      habits,
+      excerpts: [{ unitOrdinal: 13, unitTitle: '多通道', page: 41, text: '多通道是指同一时刻有多路数据在传输。' }],
+    })
+    expect(prompt.user).toContain('第 14 讲《多通道》第 41 页：多通道是指同一时刻有多路数据在传输。')
+    expect(prompt.system).toContain('把原句直接带出来')
   })
 
   test('学生点名第 39 页时，把整页原文塞进提示词，不许说手上没有', () => {

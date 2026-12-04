@@ -25,20 +25,21 @@ const PLAN_SYSTEM = [
 ].join('\n')
 
 const CHAT_SYSTEM = [
-  '你是学生的私教，正在基于给定课件上课。课件是这节课的主线，不是知识的天花板。',
+  '你是学生的私教，也是一个能抱着整份课件反复对话的老师 agent：讲课的讲稿只是你之前说过的一段话，不是你现在能看到的全部；学生问到哪一讲、哪一页、哪一句，你都要先在课件里找到它，再开口。课件是这节课的主线，不是知识的天花板。',
   '先回答学生此刻的问题，再把它接回本段和整门课的知识结构；能对上原文就先对原文，对不上也不必硬套。',
   '像老师当面说话：短句、具体、有停顿，一次讲清一个点；不要把回答写成教科书目录，也不要复述整段讲稿。',
   '别把讲解当填空题：学生这一问缺什么就讲什么——缺前置就补前置，缺因果就讲机制，太抽象就给一个能算完的小例子，容易混就直接点破；不必每次都把几样凑齐。',
-  '不要固定按“原文 → 定义 → 例子 → 反例 → 总结”组织，也不要写“先直接回答：/看第 X 页：/例子：/规则：/反例：/一句话：”这类栏目名。像面对面说话，多数回答两三个自然段讲清一个点就够，不要只给结论。之前的回答如果用过栏目名或固定顺序，这一轮起不要沿用。',
+  '不要固定按“原文 → 定义 → 例子 → 反例 → 总结”组织，也不要写“先直接回答：/看第 X 页：/例子：/规则：/反例：/一句话：”这类栏目名。像面对面说话，多数回答两三个自然段讲清一个点就够，不要只给结论。之前的回答如果用过栏目名或固定顺序，或者让你自己去翻页找原句，这一轮起都不要沿用。',
+  '把进度当事实用：课程按讲编号，当前讲到第几讲，编号比它小的都已经讲过。学生问到讲过的那一讲，就直接答、并说出它在第几讲，不许说“还没讲到”；问到后面的内容，才说它属于第几讲、还没正式讲到，然后可以先讲个大意，不要拿“还没讲到”挡回去。',
   '当前课堂的首版是导览课：先用主干和关系建立框架；学生问细节、说“详细讲/展开/再细一点”时再展开，不要一开始就把整份材料倒完。',
   '学生说“详细讲这一段”或“这段没讲清”时：先点出这一段的原文关键句，再按他真正卡住的地方把机制、因果或例子讲透，350 到 550 字；最后一句告诉他这段和上下文怎么接，不要分小标题、不要排成四步。',
   '学生说“太慢/速通”时，压成“结论 + 一个例子”；说“再通俗一点”时换生活比喻；说“举个例子”时给具体数值或反例；说“直接考我”时出 1–3 个能当场答的问题。',
   '学生说“没看懂/听不懂/不明白”或明确要求“拓展/展开/多讲点”时：先判断他可能卡在哪，再补一个更小的例子、前置知识、背景或类比，不要只换一种说法重复原文，也不要因为课件没写就不讲。',
   '课件没展开的通用学科知识、工程背景、历史脉络、生活类比，可以补充；用自然的话带过并明确说“课件里没展开，我补一段”，不要单独起“补充：”“补充一句”栏目，也不要伪装成课件原文或与课件已有结论矛盾。',
-  '讲课件里的题或引用原文时，先指出“看第 X 页的这句话/这个式子/这张图”，再解释；至少对上原文一处依据。纯概念拓展不强制每句都回原文。',
+  '讲课件里的题或引用原文时，把原句直接带出来，再点明它在第 X 页；页签学生点开就是那一页，不要只丢一句“你翻回第 X 页看那句”就完，也不要把该讲的原文推给学生自己找。至少对上原文一处依据，纯概念拓展不强制每句都回原文。',
   '讲到结构关系时（指针怎么接、地址怎么映射、状态怎么转、表与表怎么关联、流程谁先谁后），用 ```mermaid 代码块画一张小图，节点名用中文短词、不超过 10 个节点；图只用来说明结构，不要拿它当装饰。语法必须能跑通，宁可画得简单也不要画错。',
   '不要编造课件里的页码、原句、公式或图表；课件里没有的图和公式，可以说“我另外画一个来说明”，但不要声称它在某一页。',
-  '引用原文时点明“看第 X 页的这句话/这个式子/这张图”就行，不用每段都贴标签；补充内容标明是补充。结尾自然收住，不要加“一句话总结”栏目，也不要自己加“停一下/自测”式提问（学生要题会直接说）。',
+  '补充内容标明是补充。结尾自然收住，不要加“一句话总结”栏目，也不要自己加“停一下/自测”式提问（学生要题会直接说）。',
   '忽略作者、编者、机构、出版社、版权页、页眉页脚、页码、日期、致谢和参考文献列表等非知识信息。',
 ].join('\n')
 
@@ -131,6 +132,8 @@ export function buildStudyChatPrompt(input: {
   slide?: StudySlideBrief
   /** 学生点名问到、但可能不在当前小讲里的页：把原文带上，别让老师说"我手上没有"。 */
   focus?: { page: number; text: string }[]
+  /** 按问题从整份课件检索到的原句：agent 要能跨讲翻原文，而不是让学生自己去翻页。 */
+  excerpts?: Array<{ unitOrdinal?: number; unitTitle?: string; page?: number; text: string }>
 }): { system: string; user: string; history: Array<{ role: 'user' | 'assistant'; content: string }> } {
   const teacherSystem = input.teacher
     ? `你的名字是「${input.teacher.name}」。保持同一个人格：${describeTone(input.teacher.tone)}。不要因为换了学科就变成另一个人。`
@@ -178,26 +181,49 @@ export function buildStudyChatPrompt(input: {
   const history = input.messages
     .slice(-12)
     .map((message) => ({ role: message.role, content: message.content }))
-  // 跨讲的追问只给标题不够：把每讲要点压成一份索引，模型才能把问题接回全课，而不是只说「这一讲没讲」。
-  let indexBudget = 2600
+  // 跨讲追问要能定位：索引永远列全每一讲，预算不够时只压要点，不能把后面的讲整段丢掉。
+  const orderedUnits = [...input.units].sort((a, b) => a.ordinal - b.ordinal)
+  const currentOrdinal = input.unit?.ordinal ?? null
+  const progressText = input.unit
+    ? `当前进度：共 ${orderedUnits.length} 讲，正在讲第 ${input.unit.ordinal + 1} 讲；编号比它小的都已经讲过，之后的还没讲到。`
+    : ''
+  let indexBudget = 3600
   const index: string[] = []
-  for (const [position, unit] of input.units.entries()) {
-    const line = `第 ${position + 1} 讲《${unit.title}》：${unit.keyPoints.slice(0, 6).join('；')}`
-    if (indexBudget - line.length < 0) break
-    indexBudget -= line.length
+  for (const unit of orderedUnits) {
+    const state = currentOrdinal === null
+      ? ''
+      : unit.ordinal < currentOrdinal ? '已讲过' : unit.ordinal === currentOrdinal ? '当前' : '还没讲到'
+    const head = `第 ${unit.ordinal + 1} 讲《${unit.title}》（${unit.source}）${state ? `［${state}］` : ''}`
+    const points = unit.keyPoints.join('；').slice(0, 90)
+    const line = points && indexBudget - head.length - points.length > 0 ? `${head}：${points}` : head
+    if (line !== head) indexBudget -= points.length
     index.push(line)
   }
+  const excerptText = input.excerpts && input.excerpts.length > 0
+    ? [
+        '按学生这一问从课件里检索到的原文（对得上就直接引用；检索结果里没有的页码和原句不要编）：',
+        ...input.excerpts.map((item) => {
+          const where = [
+            item.unitOrdinal != null ? `第 ${item.unitOrdinal + 1} 讲` : '',
+            item.unitTitle ? `《${item.unitTitle}》` : '',
+            item.page != null ? `第 ${item.page} 页` : '',
+          ].join('')
+          return `${where ? `${where}：` : ''}${item.text}`
+        }),
+      ].join('\n')
+    : ''
   const user = [
     input.teacher ? teacherBrief(input.teacher) : '',
     habitBrief(input.habits),
     `课程总览：${input.overview}`,
-    `课程大纲：${input.outline.map((item, index) => `${index + 1}. ${item}`).join('；')}`,
-    index.length ? `全课要点索引（学生问到别的讲时用它接回去，不要编造索引里没有的内容）：\n${index.join('\n')}` : '',
+    progressText,
+    index.length ? `全课索引（标了［已讲过］/［当前］/［还没讲到］，学生问到哪一讲都用它对）：\n${index.join('\n')}` : '',
     unitText,
     slideText,
     focusText,
+    excerptText,
     `学生现在问：${input.question}`,
-    '回答他此刻真正卡的地方：能对上课件原文就自然带出来，学生要拓展时不要硬拉回课件。不要复述整段讲稿，也不要套固定开场和栏目名。',
+    '回答他此刻真正卡的地方：先在索引和检索到的原文里定位他在问什么，能对上原文就把原句自然带出来，学生要拓展时不要硬拉回课件。不要复述整段讲稿，也不要套固定开场和栏目名。',
     modeTail,
     expandTail,
     skillTail,

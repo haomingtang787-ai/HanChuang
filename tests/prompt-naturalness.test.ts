@@ -45,6 +45,7 @@ const BANNED: Array<{ label: string; test: RegExp }> = [
   { label: '栏目名 补充一句：', test: /补充一句：/ },
   { label: '栏目名 停一下：', test: /停一下：/ },
   { label: '栏目名 看第 X 页：', test: /看第 X 页：/ },
+  { label: '只让学生翻页', test: /翻回第 X 页看那句/ },
 ]
 
 const NEGATIONS = [
